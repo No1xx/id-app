@@ -10,6 +10,7 @@ src/lib/domain/scenarios/
 ├── scenario-fixtures.test.ts
 └── fixtures/
     ├── us-demo.ts
+    ├── us-tx.ts
     └── <jurisdiction-slug>.ts
 ```
 
@@ -21,13 +22,16 @@ Each fixture contains:
 
 - a stable ID and plain-language description;
 - `RuleInput`: jurisdiction, purpose, possessed identity-document slugs, and possessed supporting-document slugs;
-- expected qualification status;
+- an expected outcome discriminator: `result` or `unsupported`;
+- for `result`, expected qualification status;
 - expected recommended-document slug;
 - ordered possessed and missing requirement IDs;
 - ordered step statuses;
 - expected official-source slug.
 
-The shared test passes every fixture through `evaluateIdPath`. A change to rules, ordering, or scoping must therefore update an explicit reviewed expectation.
+The shared test passes result fixtures through `evaluateIdPath`. An `unsupported` fixture documents the intentional absence of a published rule and is checked with the safe rule-availability path. A change to rules, ordering, or scoping must therefore update an explicit reviewed expectation.
+
+The Texas scaffold starts with one `unsupported` scenario. It must not be changed to `result` until reviewed source and rule data have passed package validation and publication review.
 
 ## Minimum cases for a real pilot
 

@@ -1,4 +1,5 @@
 export type JurisdictionLevel = "country" | "state" | "county" | "city";
+export type CoverageStatus = "unsupported" | "research" | "review" | "published" | "stale";
 export type RequirementOperator = "and" | "or" | "one_of_n";
 export type DocumentKind = "identity" | "supporting";
 export type ReferenceDataState = "draft" | "needs_review" | "verified" | "stale" | "demo_unverified";
@@ -9,6 +10,8 @@ export interface Jurisdiction {
   level: JurisdictionLevel;
   code: string;
   name: string;
+  coverageStatus: CoverageStatus;
+  isDemo: boolean;
 }
 
 export interface Purpose { id: string; name: string; description: string; }

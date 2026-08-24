@@ -3,8 +3,8 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { decideCatalogAccess, type CatalogMode } from "./catalog-policy";
 import { demoCatalog } from "./demo-catalog";
-import { selectCatalogAudience, validatePublishedRuleInvariants } from "@/lib/domain/catalog-validation";
-import type { Catalog, DocumentKind, JurisdictionLevel, RequirementOperator } from "@/lib/domain/types";
+import { filterPublicReferenceData, hasProductionCoverage, selectCatalogAudience } from "@/lib/domain/catalog-validation";
+import type { Catalog, CoverageStatus, DocumentKind, JurisdictionLevel, RequirementOperator } from "@/lib/domain/types";
 
 export type CatalogLoadResult =
   | { status: "ready"; catalog: Catalog; mode: CatalogMode }
@@ -27,7 +27,7 @@ export async function getCatalog(): Promise<CatalogLoadResult> {
   try {
     const supabase = createClient(configuration.url, configuration.key, { auth: { persistSession: false } });
     const [jurisdictionsResult, purposesResult, agenciesResult, identityResult, supportingResult, sourcesResult, groupsResult, requirementsResult, rulesResult, acceptedResult, feesResult] = await Promise.all([
-      supabase.from("jurisdictions").select("id, slug, parent_id, level, code, name").eq("is_active", true),
+      supabase.from("jurisdictions").select("id, slug, parent_id, level, code, name, coverage_status, is_demo").eq("is_active", true),
       supabase.from("purposes").select("id, slug, name, description").eq("is_active", true),
       supabase.from("issuing_agencies").select("id, slug, name, short_name, website_url").eq("is_active", true),
       supabase.from("identity_documents").select("id, slug, name, description, issuing_agency_id, jurisdiction_id").eq("is_active", true),
@@ -64,7 +64,7 @@ export async function getCatalog(): Promise<CatalogLoadResult> {
     const sourceSlug = new Map(sources.map((item) => [item.id, item.slug]));
 
     const catalog: Catalog = {
-      jurisdictions: jurisdictions.map((item) => ({ id: item.slug, parentId: item.parent_id ? jurisdictionSlug.get(item.parent_id) ?? null : null, level: item.level as JurisdictionLevel, code: item.code, name: item.name })),
+      jurisdictions: jurisdictions.map((item) => ({ id: item.slug, parentId: item.parent_id ? jurisdictionSlug.get(item.parent_id) ?? null : null, level: item.level as JurisdictionLevel, code: item.code, name: item.name, coverageStatus: item.coverage_status as CoverageStatus, isDemo: item.is_demo })),
       purposes: purposes.map((item) => ({ id: item.slug, name: item.name, description: item.description })),
       agencies: agencies.map((item) => ({ id: item.slug, name: item.name, shortName: item.short_name, websiteUrl: item.website_url })),
       identityDocuments: identityDocuments.map((item) => ({ id: item.slug, name: item.name, description: item.description, agencyId: item.issuing_agency_id ? agencySlug.get(item.issuing_agency_id) ?? null : null, jurisdictionId: item.jurisdiction_id ? jurisdictionSlug.get(item.jurisdiction_id) ?? null : null })),
@@ -86,10 +86,10 @@ export async function getCatalog(): Promise<CatalogLoadResult> {
       fees: fees.map((fee) => ({ documentKind: fee.document_kind as DocumentKind, documentId: fee.document_kind === "identity" ? identitySlug.get(fee.identity_document_id) ?? "" : supportingSlug.get(fee.supporting_document_id) ?? "", amountCents: fee.amount_cents, description: fee.description })),
     };
 
-    if (!catalog.purposeRules.length) throw new Error("No published purpose rules were returned.");
-    if (validatePublishedRuleInvariants(catalog).length) throw new Error("Published reference data failed validation.");
-    const selectedCatalog = selectCatalogAudience(catalog);
-    const mode: CatalogMode = selectedCatalog.purposeRules.every((rule) => rule.isDemo) ? "demo" : "live";
+    const eligibleCatalog = filterPublicReferenceData(catalog);
+    const selectedCatalog = selectCatalogAudience(eligibleCatalog);
+    if (!selectedCatalog.purposeRules.length && !hasProductionCoverage(selectedCatalog)) throw new Error("No eligible published purpose rules were returned.");
+    const mode: CatalogMode = hasProductionCoverage(selectedCatalog) ? "live" : "demo";
     return { status: "ready", catalog: selectedCatalog, mode };
   } catch {
     const failureAccess = decideCatalogAccess({ supabaseConfiguration: "complete", environment: process.env.NODE_ENV, loadFailed: true });

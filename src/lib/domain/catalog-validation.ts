@@ -58,14 +58,45 @@ export function validatePublishedRuleInvariants(catalog: Catalog, today = curren
   return issues;
 }
 
+export function filterPublicReferenceData(catalog: Catalog, today = currentDateIso()): Catalog {
+  const eligibleRuleIds = new Set(
+    catalog.purposeRules
+      .filter((rule) => rule.isPublished)
+      .filter((rule) => validatePublishedRuleInvariants({ ...catalog, purposeRules: [rule] }, today).length === 0)
+      .map((rule) => rule.id),
+  );
+  const purposeRules = catalog.purposeRules.filter((rule) => eligibleRuleIds.has(rule.id));
+  const sourceIds = new Set(purposeRules.map((rule) => rule.sourceId));
+  return {
+    ...catalog,
+    purposeRules,
+    sources: catalog.sources.filter((source) => sourceIds.has(source.id)),
+  };
+}
+
+export function hasProductionCoverage(catalog: Catalog): boolean {
+  return catalog.jurisdictions.some(
+    (jurisdiction) =>
+      jurisdiction.level !== "country"
+      && !jurisdiction.isDemo
+      && (jurisdiction.coverageStatus === "published" || jurisdiction.coverageStatus === "stale"),
+  );
+}
+
 export function selectCatalogAudience(catalog: Catalog): Catalog {
   const productionRules = catalog.purposeRules.filter((rule) => rule.isPublished && !rule.isDemo);
-  if (!productionRules.length) return catalog;
+  const productionJurisdictions = catalog.jurisdictions.filter(
+    (jurisdiction) =>
+      jurisdiction.level !== "country"
+      && !jurisdiction.isDemo
+      && (jurisdiction.coverageStatus === "published" || jurisdiction.coverageStatus === "stale"),
+  );
+  if (!productionJurisdictions.length) return catalog;
 
   const jurisdictionsById = new Map(catalog.jurisdictions.map((jurisdiction) => [jurisdiction.id, jurisdiction]));
   const jurisdictionIds = new Set<string>();
-  for (const rule of productionRules) {
-    let jurisdiction = jurisdictionsById.get(rule.jurisdictionId);
+  for (const productionJurisdiction of productionJurisdictions) {
+    let jurisdiction: typeof productionJurisdiction | undefined = productionJurisdiction;
     while (jurisdiction) {
       jurisdictionIds.add(jurisdiction.id);
       jurisdiction = jurisdiction.parentId ? jurisdictionsById.get(jurisdiction.parentId) : undefined;
@@ -77,7 +108,7 @@ export function selectCatalogAudience(catalog: Catalog): Catalog {
   return {
     ...catalog,
     jurisdictions: catalog.jurisdictions.filter((jurisdiction) => jurisdictionIds.has(jurisdiction.id)),
-    purposes: catalog.purposes.filter((purpose) => purposeIds.has(purpose.id)),
+    purposes: productionRules.length ? catalog.purposes.filter((purpose) => purposeIds.has(purpose.id)) : catalog.purposes,
     sources: catalog.sources.filter((source) => sourceIds.has(source.id)),
     purposeRules: productionRules,
   };

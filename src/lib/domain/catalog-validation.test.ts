@@ -59,7 +59,7 @@ describe("published reference-data invariants", () => {
   it("removes demo-only rules, sources, and jurisdictions when production data exists", () => {
     const catalog = structuredClone(demoCatalog);
     const production = productionCatalog();
-    catalog.jurisdictions.push({ id: "us-pilot", parentId: "us", level: "state", code: "PS", name: "Pilot State" });
+    catalog.jurisdictions.push({ id: "us-pilot", parentId: "us", level: "state", code: "PS", name: "Pilot State", coverageStatus: "published", isDemo: false });
     catalog.sources.push({ ...production.sources[0], id: "pilot-source" });
     catalog.purposeRules.push({ ...production.purposeRules[0], id: "pilot-rule", jurisdictionId: "us-pilot", sourceId: "pilot-source" });
 

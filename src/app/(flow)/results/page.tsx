@@ -20,7 +20,8 @@ export default function ResultsPage() {
   }, [answers, catalog]);
 
   if (!result) {
-    return <div className="mx-auto max-w-xl px-5 py-16 text-center"><h1 className="font-display text-4xl">We need your location first.</h1><p className="mt-4 text-[var(--muted)]">Choose a supported location so we can find its rule set.</p><Link href="/start/location" className="mt-7 inline-flex rounded-full bg-[var(--ink)] px-6 py-3 font-bold text-white">Choose location</Link></div>;
+    const hasLocation = Boolean(answers.jurisdictionId);
+    return <div className="mx-auto max-w-xl px-5 py-16 text-center"><h1 className="font-display text-4xl">{hasLocation ? "Requirements are temporarily unavailable for this location." : "We need your location first."}</h1><p className="mt-4 text-[var(--muted)]">{hasLocation ? "We do not have a current published rule to show. Please check an official election authority before relying on identification guidance." : "Choose a supported location so we can find its rule set."}</p><Link href="/start/location" className="mt-7 inline-flex rounded-full bg-[var(--ink)] px-6 py-3 font-bold text-white">{hasLocation ? "Choose another location" : "Choose location"}</Link></div>;
   }
 
   return (

@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "validate:data": "vitest run src/lib/data/jurisdictions/packages.test.ts",
     "test:db": "supabase test db",
     "test:watch": "vitest"
   },
@@ -24,6 +25,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.2",
+    "supabase": "2.115.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "4.1.11"

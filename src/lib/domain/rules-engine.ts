@@ -48,6 +48,10 @@ function getEffectivePurposeRule(catalog: Catalog, jurisdictionId: string, purpo
   return getRankedApplicableRules(catalog, jurisdictionId, purposeId)[0];
 }
 
+export function getRuleAvailability(catalog: Catalog, jurisdictionId: string, purposeId: string): "available" | "unavailable" {
+  return getEffectivePurposeRule(catalog, jurisdictionId, purposeId) ? "available" : "unavailable";
+}
+
 function isDocumentInJurisdiction(document: IdentityDocument, jurisdictionIds: Set<string>): boolean {
   return document.jurisdictionId === null || jurisdictionIds.has(document.jurisdictionId);
 }

@@ -2,8 +2,8 @@ import type { Catalog } from "../domain/types";
 
 export const demoCatalog: Catalog = {
   jurisdictions: [
-    { id: "us", parentId: null, level: "country", code: "US", name: "United States" },
-    { id: "us-demo", parentId: "us", level: "state", code: "DS", name: "Demo State" },
+    { id: "us", parentId: null, level: "country", code: "US", name: "United States", coverageStatus: "published", isDemo: false },
+    { id: "us-demo", parentId: "us", level: "state", code: "DS", name: "Demo State", coverageStatus: "published", isDemo: true },
   ],
   purposes: [{ id: "voting", name: "Voting", description: "Identification guidance for voting-related requirements." }],
   agencies: [{ id: "demo-dmv", name: "Demo State Motor Vehicle Agency", shortName: "Demo DMV", websiteUrl: "https://www.usa.gov/state-motor-vehicle-services" }],

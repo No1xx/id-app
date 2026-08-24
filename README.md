@@ -27,10 +27,10 @@ The migration explicitly grants read-only Data API access to `anon` and `authent
 
 ```bash
 npm test
+npm run validate:data
+npm run test:db
 npm run lint
 npm run build
-# With the Supabase CLI and local stack available:
-npm run test:db
 ```
 
 ## Architecture
@@ -38,6 +38,7 @@ npm run test:db
 - `src/lib/domain/rules-engine.ts` contains the UI-independent rules/path engine.
 - `src/lib/data/catalog.ts` maps normalized Supabase tables into the domain catalog.
 - `src/lib/data/demo-catalog.ts` is the local-development-only fallback dataset.
+- `src/lib/data/jurisdictions/packages` contains complete, reviewable production jurisdiction packages.
 - `src/app/(flow)` contains the questionnaire routes and shared state boundary.
 - `supabase/migrations` contains the normalized PostgreSQL schema, indexes, RLS, grants, and demo seed.
 
@@ -49,5 +50,7 @@ The schema supports hierarchical jurisdictions, reusable purposes, identity and 
 - [Published-rule verification checklist](docs/rule-verification-checklist.md)
 - [Scenario fixture format](docs/scenario-testing.md)
 - [Rule verification record template](docs/templates/rule-verification.md)
+- [Jurisdiction package review](docs/jurisdiction-package-review.md)
+- [Coverage promotion and withdrawal](docs/coverage-lifecycle.md)
 
-No real voter-identification rules are included yet. Production rules cannot be published unless their official source is published, verified, non-demo, and within its review window. Demo rules and sources remain explicitly labeled and isolated from production validation.
+Texas is present only as an inactive research scaffold. No real voter-identification rules are included yet. Production rules cannot be published unless their official source is published, verified, non-demo, and within its review window. Demo rules and sources remain explicitly labeled and isolated from production validation.

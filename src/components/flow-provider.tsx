@@ -3,20 +3,15 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { Catalog } from "@/lib/domain/types";
 import type { CatalogMode } from "@/lib/data/catalog-policy";
-
-interface FlowAnswers {
-  countryId: string;
-  jurisdictionId: string;
-  purposeId: string;
-  identityDocumentIds: string[];
-  supportingDocumentIds: string[];
-}
+import { changeCountry, changeJurisdiction, type FlowAnswers } from "@/lib/domain/flow-answers";
 
 interface FlowContextValue {
   catalog: Catalog;
   catalogMode: CatalogMode;
   answers: FlowAnswers;
   updateAnswers: (update: Partial<FlowAnswers>) => void;
+  selectCountry: (id: string) => void;
+  selectJurisdiction: (id: string) => void;
   toggleIdentityDocument: (id: string) => void;
   toggleSupportingDocument: (id: string) => void;
   reset: () => void;
@@ -43,6 +38,8 @@ export function FlowProvider({ catalog, catalogMode, children }: { catalog: Cata
     catalogMode,
     answers,
     updateAnswers: (update) => setAnswers((current) => ({ ...current, ...update })),
+    selectCountry: (id) => setAnswers((current) => changeCountry(current, id)),
+    selectJurisdiction: (id) => setAnswers((current) => changeJurisdiction(current, id)),
     toggleIdentityDocument: (id) => setAnswers((current) => ({ ...current, identityDocumentIds: current.identityDocumentIds.includes(id) ? current.identityDocumentIds.filter((item) => item !== id) : [...current.identityDocumentIds, id] })),
     toggleSupportingDocument: (id) => setAnswers((current) => ({ ...current, supportingDocumentIds: current.supportingDocumentIds.includes(id) ? current.supportingDocumentIds.filter((item) => item !== id) : [...current.supportingDocumentIds, id] })),
     reset: () => setAnswers(defaults),

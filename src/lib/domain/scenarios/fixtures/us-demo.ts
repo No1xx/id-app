@@ -11,6 +11,7 @@ export const demoStateScenarios: JurisdictionScenarioFixture[] = [
       possessedSupportingDocumentIds: [],
     },
     expected: {
+      outcome: "result",
       alreadyQualified: false,
       recommendedDocumentId: "state-id",
       possessedRequirementIds: [],
@@ -29,6 +30,7 @@ export const demoStateScenarios: JurisdictionScenarioFixture[] = [
       possessedSupportingDocumentIds: [],
     },
     expected: {
+      outcome: "result",
       alreadyQualified: true,
       recommendedDocumentId: "state-id",
       possessedRequirementIds: [],
@@ -47,6 +49,7 @@ export const demoStateScenarios: JurisdictionScenarioFixture[] = [
       possessedSupportingDocumentIds: ["birth-certificate", "social-security-document", "proof-of-residence"],
     },
     expected: {
+      outcome: "result",
       alreadyQualified: false,
       recommendedDocumentId: "state-id",
       possessedRequirementIds: ["req-birth-certificate", "req-social-security", "req-residence"],

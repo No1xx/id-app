@@ -33,7 +33,7 @@ describe("evaluateIdPath", () => {
 
   it("inherits a purpose rule from a parent jurisdiction", () => {
     const catalog = structuredClone(demoCatalog);
-    catalog.jurisdictions.push({ id: "demo-county", parentId: "us-demo", level: "county", code: "DC", name: "Demo County" });
+    catalog.jurisdictions.push({ id: "demo-county", parentId: "us-demo", level: "county", code: "DC", name: "Demo County", coverageStatus: "published", isDemo: true });
     const result = evaluateIdPath(catalog, { ...baseInput, jurisdictionId: "demo-county" });
     expect(result.applicableJurisdiction.id).toBe("us-demo");
   });
@@ -68,7 +68,7 @@ describe("evaluateIdPath", () => {
 describe("document selection", () => {
   it("includes national IDs and excludes documents from other jurisdictions or purposes", () => {
     const catalog = structuredClone(demoCatalog);
-    catalog.jurisdictions.push({ id: "us-other", parentId: "us", level: "state", code: "OS", name: "Other State" });
+    catalog.jurisdictions.push({ id: "us-other", parentId: "us", level: "state", code: "OS", name: "Other State", coverageStatus: "published", isDemo: true });
     catalog.purposes.push({ id: "employment", name: "Employment", description: "Employment identification." });
     catalog.identityDocuments.push(
       { id: "other-state-id", name: "Other State identification card", description: "Another state-specific card.", agencyId: null, jurisdictionId: "us-other" },

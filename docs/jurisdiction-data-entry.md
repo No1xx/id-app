@@ -2,7 +2,9 @@
 
 Use this procedure for each Pilot State v1 jurisdiction. Do not add a second real jurisdiction until the first pilot has completed verification, scenario testing, and a production review.
 
-All reference-data changes must be made through a reviewed Supabase migration. The browser remains read-only and must never receive a secret or `service_role` key.
+All reference-data changes start as a complete, reviewable TypeScript package under `src/lib/data/jurisdictions/packages/`. A reviewed Supabase migration is generated only after `npm run validate:data` passes. The browser remains read-only and must never receive a secret or `service_role` key.
+
+The package is the review boundary. It contains jurisdiction metadata, agencies, identity and supporting documents, official sources, purpose rules, accepted documents, requirement groups, ordered requirements, fees, verification metadata, and scenarios—even when some arrays are intentionally empty.
 
 ## Reference-data lifecycle
 
@@ -18,7 +20,7 @@ A verified production source also needs `last_verified_date`, `review_due_date`,
 
 The official source is the lifecycle anchor for its dependent rules; rules do not duplicate the verification status. An unpublished rule backed by a `draft`, `needs_review`, or `stale` source shares that state.
 
-When at least one valid production rule exists, the catalog serves only production rules, their sources, and their jurisdiction chains. Demo State remains available only when no production rule is available.
+When production coverage is activated, the catalog suppresses Demo State even if the production jurisdiction has no eligible rule. That state produces a safe unavailable result and never falls back to fictional data.
 
 ## 1. Open a jurisdiction change
 
@@ -34,7 +36,18 @@ When at least one valid production rule exists, the catalog serves only producti
 3. Capture ambiguity, exceptions, alternative paths, and conflicts in the verification document. Do not resolve ambiguity by guessing.
 4. If the authoritative source is unavailable, contradictory, or unclear, keep the source `needs_review` and the rule unpublished.
 
-## 3. Enter draft reference data
+## 3. Enter and validate the review package
+
+1. Copy `src/lib/data/jurisdictions/packages/texas.ts` to a new state package.
+2. Fill every package section explicitly. Use empty arrays instead of omitting categories.
+3. Keep `coverageStatus` at `research` or `review`, with `isActive: false`.
+4. Add verification metadata to every rule, including drafts.
+5. Add at least one scenario with an explicit expected `result` or `unsupported` outcome.
+6. Run `npm run validate:data` before writing SQL.
+
+The validator rejects missing source references, duplicate slugs, invalid jurisdictions, production rules backed by demo sources, missing rule verification, incomplete requirement groups, invalid accepted-document relationships, and scenarios without expected results.
+
+## 4. Create draft migration data
 
 Create a migration with `supabase migration new pilot_<jurisdiction>_<purpose>`. Enter records in dependency order:
 
@@ -54,17 +67,17 @@ During drafting:
 - use `and`, `or`, and `one_of_n` literally—priority chooses a recommended rule and is not a shortest-path calculation;
 - do not add personal data, questionnaire answers, document numbers, images, or uploads.
 
-## 4. Add scenario fixtures
+## 5. Add scenario fixtures
 
 Create `src/lib/domain/scenarios/fixtures/<jurisdiction-slug>.ts` using the documented [scenario fixture format](scenario-testing.md). Include boundary cases for each accepted document and each requirement operator. Fixtures must use synthetic yes/no inputs only.
 
-## 5. Verify the rule
+## 6. Verify the rule
 
 Complete every item in [the rule verification checklist](rule-verification-checklist.md). A production rule must have a preparer and an independent reviewer. Any unresolved item leaves the source `needs_review` and the rule unpublished.
 
 Set a review window appropriate to the source and election calendar. `review_due_date` is mandatory; document the reason for the chosen date. The system will hide an expired production source and its rules even if a stale-status update was missed.
 
-## 6. Publish atomically
+## 7. Publish atomically
 
 In one reviewed migration transaction:
 
@@ -75,9 +88,9 @@ In one reviewed migration transaction:
 
 Database triggers reject a published rule whose source is unpublished, demo, unverified, or outside its review window.
 
-## 7. Verify after migration
+## 8. Verify after migration
 
-1. Run `npm test`, `npm run lint`, `npm run build`, and `supabase test db`.
+1. Run `npm run validate:data`, `npm test`, `npm run test:db`, `npm run lint`, and `npm run build`.
 2. Query the new rule and source with the Supabase publishable role and confirm only intended published rows are readable.
 3. Run Supabase security and performance advisors.
 4. Exercise every scenario fixture and manually check the generated source link.

@@ -5,7 +5,7 @@ import { GlobeIcon, InfoIcon } from "@/components/icons";
 import { useFlow } from "@/components/flow-provider";
 
 export default function LocationPage() {
-  const { catalog, catalogMode, answers, updateAnswers } = useFlow();
+  const { catalog, catalogMode, answers, selectCountry, selectJurisdiction } = useFlow();
   const countries = catalog.jurisdictions.filter((item) => item.level === "country");
   const states = catalog.jurisdictions.filter((item) => item.level === "state" && item.parentId === answers.countryId);
 
@@ -22,7 +22,7 @@ export default function LocationPage() {
           <span className="mb-2 block text-sm font-bold">Country</span>
           <span className="relative block">
             <GlobeIcon className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--brand)]" />
-            <select value={answers.countryId} onChange={(event) => updateAnswers({ countryId: event.target.value, jurisdictionId: "", identityDocumentIds: [], supportingDocumentIds: [] })} className="min-h-14 w-full appearance-none rounded-2xl border border-[var(--line)] bg-white py-3 pl-12 pr-10 font-semibold text-[var(--ink)]">
+            <select value={answers.countryId} onChange={(event) => selectCountry(event.target.value)} className="min-h-14 w-full appearance-none rounded-2xl border border-[var(--line)] bg-white py-3 pl-12 pr-10 font-semibold text-[var(--ink)]">
               {countries.map((country) => <option key={country.id} value={country.id}>{country.name}</option>)}
             </select>
             <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)]">⌄</span>
@@ -31,7 +31,7 @@ export default function LocationPage() {
         <label className="block">
           <span className="mb-2 block text-sm font-bold">State</span>
           <span className="relative block">
-            <select value={answers.jurisdictionId} onChange={(event) => updateAnswers({ jurisdictionId: event.target.value, identityDocumentIds: [], supportingDocumentIds: [] })} className="min-h-14 w-full appearance-none rounded-2xl border border-[var(--line)] bg-white px-4 py-3 pr-10 font-semibold text-[var(--ink)]">
+            <select value={answers.jurisdictionId} onChange={(event) => selectJurisdiction(event.target.value)} className="min-h-14 w-full appearance-none rounded-2xl border border-[var(--line)] bg-white px-4 py-3 pr-10 font-semibold text-[var(--ink)]">
               <option value="">Select your state</option>
               {states.map((state) => <option key={state.id} value={state.id}>{state.name}{state.code === "DS" ? " (sample)" : ""}</option>)}
             </select>
