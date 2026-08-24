@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "ID App — Find your simplest ID path",
+    default: "ID App — Find your recommended ID path",
     template: "%s — ID App",
   },
   description:

@@ -1,22 +1,30 @@
 import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
+import { decideCatalogAccess, type CatalogMode } from "./catalog-policy";
 import { demoCatalog } from "./demo-catalog";
 import type { Catalog, DocumentKind, JurisdictionLevel, RequirementOperator } from "@/lib/domain/types";
 
-export type CatalogMode = "supabase" | "demo";
+export type CatalogLoadResult =
+  | { status: "ready"; catalog: Catalog; mode: CatalogMode }
+  | { status: "unavailable"; reason: "not_configured" | "load_failed" };
 
-function configuredClient() {
+function supabaseConfiguration() {
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  return url && key ? createClient(url, key, { auth: { persistSession: false } }) : null;
+  if (!url && !key) return { status: "absent" as const };
+  if (!url || !key) return { status: "incomplete" as const };
+  return { status: "complete" as const, url, key };
 }
 
-export async function getCatalog(): Promise<{ catalog: Catalog; mode: CatalogMode }> {
-  const supabase = configuredClient();
-  if (!supabase) return { catalog: demoCatalog, mode: "demo" };
+export async function getCatalog(): Promise<CatalogLoadResult> {
+  const configuration = supabaseConfiguration();
+  const access = decideCatalogAccess({ supabaseConfiguration: configuration.status, environment: process.env.NODE_ENV });
+  if (access === "use_demo") return { status: "ready", catalog: demoCatalog, mode: "demo" };
+  if (access === "unavailable" || configuration.status !== "complete") return { status: "unavailable", reason: "not_configured" };
 
   try {
+    const supabase = createClient(configuration.url, configuration.key, { auth: { persistSession: false } });
     const [jurisdictionsResult, purposesResult, agenciesResult, identityResult, supportingResult, sourcesResult, groupsResult, requirementsResult, rulesResult, acceptedResult, feesResult] = await Promise.all([
       supabase.from("jurisdictions").select("id, slug, parent_id, level, code, name").eq("is_active", true),
       supabase.from("purposes").select("id, slug, name, description").eq("is_active", true),
@@ -25,7 +33,7 @@ export async function getCatalog(): Promise<{ catalog: Catalog; mode: CatalogMod
       supabase.from("supporting_documents").select("id, slug, name, description, estimated_fee_cents").eq("is_active", true),
       supabase.from("official_sources").select("id, slug, title, url, issuing_authority, effective_date, last_verified_date, verification_status, is_demo").eq("is_published", true),
       supabase.from("requirement_groups").select("id, slug, target_identity_document_id, label, operator, minimum_required, sort_order").eq("is_active", true),
-      supabase.from("document_requirements").select("id, slug, requirement_group_id, required_document_kind, required_identity_document_id, required_supporting_document_id, label, is_optional").eq("is_active", true),
+      supabase.from("document_requirements").select("id, slug, requirement_group_id, required_document_kind, required_identity_document_id, required_supporting_document_id, label, is_optional, sort_order").eq("is_active", true),
       supabase.from("purpose_rules").select("id, slug, jurisdiction_id, purpose_id, recommended_identity_document_id, official_source_id, priority").eq("is_published", true),
       supabase.from("purpose_rule_accepted_documents").select("purpose_rule_id, identity_document_id"),
       supabase.from("fees").select("document_kind, identity_document_id, supporting_document_id, amount_cents, description").eq("is_current", true),
@@ -68,16 +76,23 @@ export async function getCatalog(): Promise<{ catalog: Catalog; mode: CatalogMod
         operator: group.operator as RequirementOperator,
         minimumRequired: group.minimum_required,
         sortOrder: group.sort_order,
-        requirements: requirements.filter((item) => item.requirement_group_id === group.id).map((item) => ({ id: item.slug, kind: item.required_document_kind as DocumentKind, documentId: item.required_document_kind === "identity" ? identitySlug.get(item.required_identity_document_id) ?? "" : supportingSlug.get(item.required_supporting_document_id) ?? "", label: item.label, optional: item.is_optional })),
+        requirements: requirements
+          .filter((item) => item.requirement_group_id === group.id)
+          .map((item) => ({ id: item.slug, kind: item.required_document_kind as DocumentKind, documentId: item.required_document_kind === "identity" ? identitySlug.get(item.required_identity_document_id) ?? "" : supportingSlug.get(item.required_supporting_document_id) ?? "", label: item.label, optional: item.is_optional, sortOrder: item.sort_order }))
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id)),
       })),
       purposeRules: rules.map((rule) => ({ id: rule.slug, jurisdictionId: jurisdictionSlug.get(rule.jurisdiction_id) ?? "", purposeId: purposeSlug.get(rule.purpose_id) ?? "", acceptedDocumentIds: accepted.filter((item) => item.purpose_rule_id === rule.id).map((item) => identitySlug.get(item.identity_document_id) ?? "").filter(Boolean), recommendedDocumentId: identitySlug.get(rule.recommended_identity_document_id) ?? "", sourceId: sourceSlug.get(rule.official_source_id) ?? "", priority: rule.priority })),
       fees: fees.map((fee) => ({ documentKind: fee.document_kind as DocumentKind, documentId: fee.document_kind === "identity" ? identitySlug.get(fee.identity_document_id) ?? "" : supportingSlug.get(fee.supporting_document_id) ?? "", amountCents: fee.amount_cents, description: fee.description })),
     };
 
     if (!catalog.purposeRules.length) throw new Error("No published purpose rules were returned.");
-    return { catalog, mode: "supabase" };
-  } catch (error) {
-    console.warn("Supabase catalog unavailable; using demo catalog.", error);
-    return { catalog: demoCatalog, mode: "demo" };
+    const demoSourceIds = new Set(catalog.sources.filter((source) => source.isDemo).map((source) => source.id));
+    const mode: CatalogMode = catalog.purposeRules.every((rule) => demoSourceIds.has(rule.sourceId)) ? "demo" : "live";
+    return { status: "ready", catalog, mode };
+  } catch {
+    const failureAccess = decideCatalogAccess({ supabaseConfiguration: "complete", environment: process.env.NODE_ENV, loadFailed: true });
+    console.error("Supabase reference catalog could not be loaded.");
+    if (failureAccess !== "unavailable") throw new Error("Invalid catalog failure policy.");
+    return { status: "unavailable", reason: "load_failed" };
   }
 }

@@ -11,7 +11,7 @@ const steps = [
   { path: "/results", label: "Your path" },
 ];
 
-export function FlowShell({ children }: { children: React.ReactNode }) {
+export function FlowShell({ children, demoMode = false }: { children: React.ReactNode; demoMode?: boolean }) {
   const pathname = usePathname();
   const stepIndex = Math.max(0, steps.findIndex((step) => step.path === pathname));
 
@@ -21,7 +21,10 @@ export function FlowShell({ children }: { children: React.ReactNode }) {
         <header className="border-b border-[var(--line)] px-5 py-5 sm:px-8">
           <div className="flex items-center justify-between">
             <Logo />
-            <span className="flex items-center gap-2 text-xs font-semibold text-[var(--muted)]"><LockIcon className="h-4 w-4" /> Answers stay on this device</span>
+            <div className="flex items-center gap-2 sm:gap-3">
+              {demoMode && <span className="rounded-full border border-[#d9b947] bg-[#fff7d9] px-3 py-1.5 text-xs font-black uppercase tracking-[0.1em] text-[#65531f]">Demo mode</span>}
+              <span className="flex items-center gap-2 text-xs font-semibold text-[var(--muted)]"><LockIcon className="h-4 w-4" /><span className="hidden sm:inline">Answers stay on this device</span><span className="sm:hidden">Private</span></span>
+            </div>
           </div>
           <nav className="mt-5" aria-label="Questionnaire progress">
             <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-[0.12em] text-[var(--muted)]">

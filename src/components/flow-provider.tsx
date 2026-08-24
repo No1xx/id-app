@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { Catalog } from "@/lib/domain/types";
-import type { CatalogMode } from "@/lib/data/catalog";
+import type { CatalogMode } from "@/lib/data/catalog-policy";
 
 interface FlowAnswers {
   countryId: string;

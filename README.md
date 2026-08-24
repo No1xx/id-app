@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Without Supabase environment variables, the app uses an in-repository fictional “Demo State” catalog. Every demo rule and fee is visibly labeled as unverified sample data.
+In local development only, the app uses an in-repository fictional “Demo State” catalog when Supabase environment variables are absent. Demo mode is visibly labeled. Production never falls back to sample data, and a configured Supabase load failure shows a safe temporary-unavailability state.
 
 ## Connect Supabase
 
@@ -35,7 +35,7 @@ npm run build
 
 - `src/lib/domain/rules-engine.ts` contains the UI-independent rules/path engine.
 - `src/lib/data/catalog.ts` maps normalized Supabase tables into the domain catalog.
-- `src/lib/data/demo-catalog.ts` is the matching local fallback dataset.
+- `src/lib/data/demo-catalog.ts` is the local-development-only fallback dataset.
 - `src/app/(flow)` contains the questionnaire routes and shared state boundary.
 - `supabase/migrations` contains the normalized PostgreSQL schema, indexes, RLS, grants, and demo seed.
 

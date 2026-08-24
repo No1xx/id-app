@@ -23,9 +23,9 @@ export const demoCatalog: Catalog = {
   requirementGroups: [{
     id: "state-id-core-documents", targetDocumentId: "state-id", label: "Sample core documents", operator: "and", minimumRequired: 3, sortOrder: 1,
     requirements: [
-      { id: "req-birth-certificate", kind: "supporting", documentId: "birth-certificate", label: "Birth certificate", optional: false },
-      { id: "req-social-security", kind: "supporting", documentId: "social-security-document", label: "Social Security document", optional: false },
-      { id: "req-residence", kind: "supporting", documentId: "proof-of-residence", label: "Proof of residence", optional: false },
+      { id: "req-birth-certificate", kind: "supporting", documentId: "birth-certificate", label: "Birth certificate", optional: false, sortOrder: 1 },
+      { id: "req-social-security", kind: "supporting", documentId: "social-security-document", label: "Social Security document", optional: false, sortOrder: 2 },
+      { id: "req-residence", kind: "supporting", documentId: "proof-of-residence", label: "Proof of residence", optional: false, sortOrder: 3 },
     ],
   }],
   purposeRules: [{ id: "demo-voting-rule", jurisdictionId: "us-demo", purposeId: "voting", acceptedDocumentIds: ["driver-license", "state-id", "passport", "election-id"], recommendedDocumentId: "state-id", sourceId: "demo-voting-source", priority: 1 }],

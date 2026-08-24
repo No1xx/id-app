@@ -1,4 +1,4 @@
-import type { Catalog, EvaluatedRequirement, Jurisdiction, Requirement, RequirementGroup, RuleInput, RuleResult } from "./types";
+import type { Catalog, EvaluatedRequirement, IdentityDocument, Jurisdiction, PurposeRule, Requirement, RequirementGroup, RuleInput, RuleResult, SupportingDocument } from "./types";
 
 function getJurisdictionChain(catalog: Catalog, jurisdictionId: string): Jurisdiction[] {
   const byId = new Map(catalog.jurisdictions.map((item) => [item.id, item]));
@@ -17,8 +17,12 @@ function isPossessed(requirement: Requirement, input: RuleInput): boolean {
     : input.possessedSupportingDocumentIds.includes(requirement.documentId);
 }
 
+function compareRequirements(a: Requirement, b: Requirement): number {
+  return a.sortOrder - b.sortOrder || a.id.localeCompare(b.id);
+}
+
 function evaluateGroup(group: RequirementGroup, input: RuleInput): EvaluatedRequirement[] {
-  return group.requirements.map((requirement) => ({ ...requirement, possessed: isPossessed(requirement, input) }));
+  return [...group.requirements].sort(compareRequirements).map((requirement) => ({ ...requirement, possessed: isPossessed(requirement, input) }));
 }
 
 function requiredMissing(group: RequirementGroup, evaluated: EvaluatedRequirement[]): EvaluatedRequirement[] {
@@ -29,16 +33,60 @@ function requiredMissing(group: RequirementGroup, evaluated: EvaluatedRequiremen
   return required.filter((item) => !item.possessed).slice(0, needed);
 }
 
-export function evaluateIdPath(catalog: Catalog, input: RuleInput): RuleResult {
-  const jurisdictionChain = getJurisdictionChain(catalog, input.jurisdictionId);
+function getRankedApplicableRules(catalog: Catalog, jurisdictionId: string, purposeId: string): PurposeRule[] {
+  const jurisdictionChain = getJurisdictionChain(catalog, jurisdictionId);
   const jurisdictionRank = new Map(jurisdictionChain.map((item, index) => [item.id, index]));
-  const applicableRules = catalog.purposeRules
-    .filter((rule) => rule.purposeId === input.purposeId && jurisdictionRank.has(rule.jurisdictionId))
+  return catalog.purposeRules
+    .filter((rule) => rule.purposeId === purposeId && jurisdictionRank.has(rule.jurisdictionId))
     .sort((a, b) => {
       const locationDifference = (jurisdictionRank.get(a.jurisdictionId) ?? Number.MAX_SAFE_INTEGER) - (jurisdictionRank.get(b.jurisdictionId) ?? Number.MAX_SAFE_INTEGER);
-      return locationDifference || a.priority - b.priority;
+      return locationDifference || a.priority - b.priority || a.id.localeCompare(b.id);
     });
-  const rule = applicableRules[0];
+}
+
+function getEffectivePurposeRule(catalog: Catalog, jurisdictionId: string, purposeId: string): PurposeRule | undefined {
+  return getRankedApplicableRules(catalog, jurisdictionId, purposeId)[0];
+}
+
+function isDocumentInJurisdiction(document: IdentityDocument, jurisdictionIds: Set<string>): boolean {
+  return document.jurisdictionId === null || jurisdictionIds.has(document.jurisdictionId);
+}
+
+export function getAvailableIdentityDocuments(catalog: Catalog, jurisdictionId: string, purposeId: string): IdentityDocument[] {
+  const rule = getEffectivePurposeRule(catalog, jurisdictionId, purposeId);
+  if (!rule) return [];
+
+  const relevantIds = new Set([...rule.acceptedDocumentIds, rule.recommendedDocumentId]);
+  catalog.requirementGroups
+    .filter((group) => group.targetDocumentId === rule.recommendedDocumentId)
+    .flatMap((group) => group.requirements)
+    .filter((requirement) => requirement.kind === "identity")
+    .forEach((requirement) => relevantIds.add(requirement.documentId));
+
+  const jurisdictionIds = new Set(getJurisdictionChain(catalog, jurisdictionId).map((item) => item.id));
+  return catalog.identityDocuments
+    .filter((document) => relevantIds.has(document.id) && isDocumentInJurisdiction(document, jurisdictionIds))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+
+export function getAvailableSupportingDocuments(catalog: Catalog, jurisdictionId: string, purposeId: string): SupportingDocument[] {
+  const rule = getEffectivePurposeRule(catalog, jurisdictionId, purposeId);
+  if (!rule) return [];
+
+  const relevantIds = new Set(
+    catalog.requirementGroups
+      .filter((group) => group.targetDocumentId === rule.recommendedDocumentId)
+      .flatMap((group) => group.requirements)
+      .filter((requirement) => requirement.kind === "supporting")
+      .map((requirement) => requirement.documentId),
+  );
+  return catalog.supportingDocuments
+    .filter((document) => relevantIds.has(document.id))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+
+export function evaluateIdPath(catalog: Catalog, input: RuleInput): RuleResult {
+  const rule = getEffectivePurposeRule(catalog, input.jurisdictionId, input.purposeId);
   if (!rule) throw new Error("No published rule is available for this location and purpose.");
 
   const recommendedDocument = catalog.identityDocuments.find((document) => document.id === rule.recommendedDocumentId);
@@ -47,7 +95,7 @@ export function evaluateIdPath(catalog: Catalog, input: RuleInput): RuleResult {
   if (!recommendedDocument || !source || !applicableJurisdiction) throw new Error("The rule catalog is incomplete.");
 
   const alreadyQualified = rule.acceptedDocumentIds.some((documentId) => input.possessedIdentityDocumentIds.includes(documentId));
-  const groups = catalog.requirementGroups.filter((group) => group.targetDocumentId === recommendedDocument.id).sort((a, b) => a.sortOrder - b.sortOrder);
+  const groups = catalog.requirementGroups.filter((group) => group.targetDocumentId === recommendedDocument.id).sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
   const evaluatedGroups = groups.map((group) => ({ group, requirements: evaluateGroup(group, input) }));
   const evaluatedRequirements = evaluatedGroups.flatMap((item) => item.requirements);
   const missingRequirements = alreadyQualified ? [] : evaluatedGroups.flatMap(({ group, requirements }) => requiredMissing(group, requirements));

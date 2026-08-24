@@ -32,6 +32,7 @@ export interface Requirement {
   documentId: string;
   label: string;
   optional: boolean;
+  sortOrder: number;
 }
 
 export interface RequirementGroup {

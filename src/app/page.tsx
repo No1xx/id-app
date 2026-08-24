@@ -24,7 +24,7 @@ export default function WelcomePage() {
           <div className="max-w-3xl route-enter">
             <div className="mb-7 inline-flex items-center gap-2 rounded-full bg-[var(--brand-soft)] px-3.5 py-2 text-sm font-semibold text-[var(--brand-dark)]">
               <RouteIcon className="h-4 w-4" />
-              Your shortest path starts here
+              Your recommended path starts here
             </div>
             <h1 className="font-display text-[clamp(3rem,7vw,6.7rem)] leading-[0.92] text-[var(--ink)]">
               Find the ID you need—and the steps to get it.
@@ -53,7 +53,7 @@ export default function WelcomePage() {
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--lime)]"><RouteIcon className="h-6 w-6" /></div>
               </div>
               <ol className="mt-6 space-y-5">
-                {[["01", "Choose your location"], ["02", "Tell us what you have"], ["03", "See your simplest path"]].map(([number, label]) => (
+                {[["01", "Choose your location"], ["02", "Tell us what you have"], ["03", "See your recommended path"]].map(([number, label]) => (
                   <li key={number} className="flex items-center gap-4">
                     <span className="font-mono text-xs font-bold text-[var(--brand)]">{number}</span>
                     <span className="h-px flex-1 bg-[var(--line)]" />

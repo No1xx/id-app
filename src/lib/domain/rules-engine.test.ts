@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { demoCatalog } from "../data/demo-catalog";
-import { evaluateIdPath } from "./rules-engine";
+import { evaluateIdPath, getAvailableIdentityDocuments, getAvailableSupportingDocuments } from "./rules-engine";
 
 const baseInput = {
   jurisdictionId: "us-demo",
@@ -38,11 +38,70 @@ describe("evaluateIdPath", () => {
     expect(result.applicableJurisdiction.id).toBe("us-demo");
   });
 
-  it("supports one-of-N requirement groups", () => {
+  it("uses sort order deterministically for OR requirements", () => {
+    const catalog = structuredClone(demoCatalog);
+    catalog.requirementGroups[0].operator = "or";
+    catalog.requirementGroups[0].minimumRequired = 1;
+    catalog.requirementGroups[0].requirements.reverse();
+    const result = evaluateIdPath(catalog, baseInput);
+    expect(result.missingRequirements.map((item) => item.documentId)).toEqual(["birth-certificate"]);
+  });
+
+  it("uses sort order deterministically for one-of-N requirements", () => {
+    const catalog = structuredClone(demoCatalog);
+    catalog.requirementGroups[0].operator = "one_of_n";
+    catalog.requirementGroups[0].minimumRequired = 2;
+    catalog.requirementGroups[0].requirements.reverse();
+    const result = evaluateIdPath(catalog, baseInput);
+    expect(result.missingRequirements.map((item) => item.documentId)).toEqual(["birth-certificate", "social-security-document"]);
+  });
+
+  it("satisfies one-of-N groups when the minimum is possessed", () => {
     const catalog = structuredClone(demoCatalog);
     catalog.requirementGroups[0].operator = "one_of_n";
     catalog.requirementGroups[0].minimumRequired = 1;
     const result = evaluateIdPath(catalog, { ...baseInput, possessedSupportingDocumentIds: ["proof-of-residence"] });
     expect(result.missingRequirements).toHaveLength(0);
+  });
+});
+
+describe("document selection", () => {
+  it("includes national IDs and excludes documents from other jurisdictions or purposes", () => {
+    const catalog = structuredClone(demoCatalog);
+    catalog.jurisdictions.push({ id: "us-other", parentId: "us", level: "state", code: "OS", name: "Other State" });
+    catalog.purposes.push({ id: "employment", name: "Employment", description: "Employment identification." });
+    catalog.identityDocuments.push(
+      { id: "other-state-id", name: "Other State identification card", description: "Another state-specific card.", agencyId: null, jurisdictionId: "us-other" },
+      { id: "employment-id", name: "Employment identification card", description: "A purpose-specific sample card.", agencyId: null, jurisdictionId: "us-demo" },
+    );
+    catalog.purposeRules.push(
+      { id: "other-voting-rule", jurisdictionId: "us-other", purposeId: "voting", acceptedDocumentIds: ["other-state-id", "passport"], recommendedDocumentId: "other-state-id", sourceId: "demo-voting-source", priority: 1 },
+      { id: "demo-employment-rule", jurisdictionId: "us-demo", purposeId: "employment", acceptedDocumentIds: ["employment-id"], recommendedDocumentId: "employment-id", sourceId: "demo-voting-source", priority: 1 },
+    );
+
+    const documentIds = getAvailableIdentityDocuments(catalog, "us-demo", "voting").map((document) => document.id);
+    expect(documentIds).toContain("passport");
+    expect(documentIds).not.toContain("other-state-id");
+    expect(documentIds).not.toContain("employment-id");
+  });
+
+  it("only presents supporting documents referenced by the active path", () => {
+    const catalog = structuredClone(demoCatalog);
+    catalog.supportingDocuments.push({ id: "other-state-proof", name: "Other State proof", description: "A prerequisite for another state.", estimatedFeeCents: null });
+    catalog.identityDocuments.push({ id: "other-state-id", name: "Other State identification card", description: "Another state-specific card.", agencyId: null, jurisdictionId: "us-demo" });
+    catalog.requirementGroups.push({
+      id: "other-state-group",
+      targetDocumentId: "other-state-id",
+      label: "Other State documents",
+      operator: "and",
+      minimumRequired: 1,
+      sortOrder: 1,
+      requirements: [{ id: "other-state-proof-requirement", kind: "supporting", documentId: "other-state-proof", label: "Other State proof", optional: false, sortOrder: 1 }],
+    });
+
+    const documentIds = getAvailableSupportingDocuments(catalog, "us-demo", "voting").map((document) => document.id);
+    expect(documentIds).toEqual(["birth-certificate", "proof-of-residence", "social-security-document"]);
+    expect(documentIds).not.toContain("citizenship-documentation");
+    expect(documentIds).not.toContain("other-state-proof");
   });
 });

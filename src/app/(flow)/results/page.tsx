@@ -29,7 +29,7 @@ export default function ResultsPage() {
         <div className="mb-6 flex gap-3 rounded-2xl border border-[#e8cf7e] bg-[#fff7d9] p-4 text-sm leading-6 text-[#65531f]"><InfoIcon className="mt-0.5 h-5 w-5 shrink-0" /><p><strong>Sample result:</strong> This path uses fictional, unverified prototype rules. Do not rely on it for a real government transaction.</p></div>
       )}
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div><p className="text-xs font-black uppercase tracking-[0.17em] text-[var(--brand)]">Your recommended path</p><h1 className="font-display mt-2 text-4xl leading-tight sm:text-5xl">{result.alreadyQualified ? "You may already have an acceptable ID." : `The simplest sample path is a ${result.recommendedDocument.name}.`}</h1></div>
+        <div><p className="text-xs font-black uppercase tracking-[0.17em] text-[var(--brand)]">Your recommended path</p><h1 className="font-display mt-2 text-4xl leading-tight sm:text-5xl">{result.alreadyQualified ? "You may already have an acceptable ID." : `The recommended sample path is a ${result.recommendedDocument.name}.`}</h1></div>
         <span className="shrink-0 rounded-full bg-[var(--brand-soft)] px-4 py-2 text-sm font-bold text-[var(--brand-dark)]">{result.applicableJurisdiction.name} · Voting</span>
       </div>
 
