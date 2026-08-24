@@ -3,6 +3,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { decideCatalogAccess, type CatalogMode } from "./catalog-policy";
 import { demoCatalog } from "./demo-catalog";
+import { selectCatalogAudience, validatePublishedRuleInvariants } from "@/lib/domain/catalog-validation";
 import type { Catalog, DocumentKind, JurisdictionLevel, RequirementOperator } from "@/lib/domain/types";
 
 export type CatalogLoadResult =
@@ -31,10 +32,10 @@ export async function getCatalog(): Promise<CatalogLoadResult> {
       supabase.from("issuing_agencies").select("id, slug, name, short_name, website_url").eq("is_active", true),
       supabase.from("identity_documents").select("id, slug, name, description, issuing_agency_id, jurisdiction_id").eq("is_active", true),
       supabase.from("supporting_documents").select("id, slug, name, description, estimated_fee_cents").eq("is_active", true),
-      supabase.from("official_sources").select("id, slug, title, url, issuing_authority, effective_date, last_verified_date, verification_status, is_demo").eq("is_published", true),
+      supabase.from("official_sources").select("id, slug, title, url, issuing_authority, effective_date, last_verified_date, review_due_date, verification_status, is_demo, is_published").eq("is_published", true),
       supabase.from("requirement_groups").select("id, slug, target_identity_document_id, label, operator, minimum_required, sort_order").eq("is_active", true),
       supabase.from("document_requirements").select("id, slug, requirement_group_id, required_document_kind, required_identity_document_id, required_supporting_document_id, label, is_optional, sort_order").eq("is_active", true),
-      supabase.from("purpose_rules").select("id, slug, jurisdiction_id, purpose_id, recommended_identity_document_id, official_source_id, priority").eq("is_published", true),
+      supabase.from("purpose_rules").select("id, slug, jurisdiction_id, purpose_id, recommended_identity_document_id, official_source_id, priority, is_demo, is_published").eq("is_published", true),
       supabase.from("purpose_rule_accepted_documents").select("purpose_rule_id, identity_document_id"),
       supabase.from("fees").select("document_kind, identity_document_id, supporting_document_id, amount_cents, description").eq("is_current", true),
     ]);
@@ -68,7 +69,7 @@ export async function getCatalog(): Promise<CatalogLoadResult> {
       agencies: agencies.map((item) => ({ id: item.slug, name: item.name, shortName: item.short_name, websiteUrl: item.website_url })),
       identityDocuments: identityDocuments.map((item) => ({ id: item.slug, name: item.name, description: item.description, agencyId: item.issuing_agency_id ? agencySlug.get(item.issuing_agency_id) ?? null : null, jurisdictionId: item.jurisdiction_id ? jurisdictionSlug.get(item.jurisdiction_id) ?? null : null })),
       supportingDocuments: supportingDocuments.map((item) => ({ id: item.slug, name: item.name, description: item.description, estimatedFeeCents: item.estimated_fee_cents })),
-      sources: sources.map((item) => ({ id: item.slug, title: item.title, url: item.url, issuingAuthority: item.issuing_authority, effectiveDate: item.effective_date, lastVerifiedDate: item.last_verified_date, verificationStatus: item.verification_status, isDemo: item.is_demo })),
+      sources: sources.map((item) => ({ id: item.slug, title: item.title, url: item.url, issuingAuthority: item.issuing_authority, effectiveDate: item.effective_date, lastVerifiedDate: item.last_verified_date, reviewDueDate: item.review_due_date, verificationStatus: item.verification_status, isDemo: item.is_demo, isPublished: item.is_published })),
       requirementGroups: groups.map((group) => ({
         id: group.slug,
         targetDocumentId: identitySlug.get(group.target_identity_document_id) ?? "",
@@ -81,14 +82,15 @@ export async function getCatalog(): Promise<CatalogLoadResult> {
           .map((item) => ({ id: item.slug, kind: item.required_document_kind as DocumentKind, documentId: item.required_document_kind === "identity" ? identitySlug.get(item.required_identity_document_id) ?? "" : supportingSlug.get(item.required_supporting_document_id) ?? "", label: item.label, optional: item.is_optional, sortOrder: item.sort_order }))
           .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id)),
       })),
-      purposeRules: rules.map((rule) => ({ id: rule.slug, jurisdictionId: jurisdictionSlug.get(rule.jurisdiction_id) ?? "", purposeId: purposeSlug.get(rule.purpose_id) ?? "", acceptedDocumentIds: accepted.filter((item) => item.purpose_rule_id === rule.id).map((item) => identitySlug.get(item.identity_document_id) ?? "").filter(Boolean), recommendedDocumentId: identitySlug.get(rule.recommended_identity_document_id) ?? "", sourceId: sourceSlug.get(rule.official_source_id) ?? "", priority: rule.priority })),
+      purposeRules: rules.map((rule) => ({ id: rule.slug, jurisdictionId: jurisdictionSlug.get(rule.jurisdiction_id) ?? "", purposeId: purposeSlug.get(rule.purpose_id) ?? "", acceptedDocumentIds: accepted.filter((item) => item.purpose_rule_id === rule.id).map((item) => identitySlug.get(item.identity_document_id) ?? "").filter(Boolean), recommendedDocumentId: identitySlug.get(rule.recommended_identity_document_id) ?? "", sourceId: sourceSlug.get(rule.official_source_id) ?? "", priority: rule.priority, isDemo: rule.is_demo, isPublished: rule.is_published })),
       fees: fees.map((fee) => ({ documentKind: fee.document_kind as DocumentKind, documentId: fee.document_kind === "identity" ? identitySlug.get(fee.identity_document_id) ?? "" : supportingSlug.get(fee.supporting_document_id) ?? "", amountCents: fee.amount_cents, description: fee.description })),
     };
 
     if (!catalog.purposeRules.length) throw new Error("No published purpose rules were returned.");
-    const demoSourceIds = new Set(catalog.sources.filter((source) => source.isDemo).map((source) => source.id));
-    const mode: CatalogMode = catalog.purposeRules.every((rule) => demoSourceIds.has(rule.sourceId)) ? "demo" : "live";
-    return { status: "ready", catalog, mode };
+    if (validatePublishedRuleInvariants(catalog).length) throw new Error("Published reference data failed validation.");
+    const selectedCatalog = selectCatalogAudience(catalog);
+    const mode: CatalogMode = selectedCatalog.purposeRules.every((rule) => rule.isDemo) ? "demo" : "live";
+    return { status: "ready", catalog: selectedCatalog, mode };
   } catch {
     const failureAccess = decideCatalogAccess({ supabaseConfiguration: "complete", environment: process.env.NODE_ENV, loadFailed: true });
     console.error("Supabase reference catalog could not be loaded.");

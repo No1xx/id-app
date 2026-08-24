@@ -1,6 +1,7 @@
 export type JurisdictionLevel = "country" | "state" | "county" | "city";
 export type RequirementOperator = "and" | "or" | "one_of_n";
 export type DocumentKind = "identity" | "supporting";
+export type ReferenceDataState = "draft" | "needs_review" | "verified" | "stale" | "demo_unverified";
 
 export interface Jurisdiction {
   id: string;
@@ -22,8 +23,10 @@ export interface OfficialSource {
   issuingAuthority: string;
   effectiveDate: string | null;
   lastVerifiedDate: string | null;
-  verificationStatus: "verified" | "needs_review" | "demo_unverified";
+  reviewDueDate: string | null;
+  verificationStatus: ReferenceDataState;
   isDemo: boolean;
+  isPublished: boolean;
 }
 
 export interface Requirement {
@@ -53,6 +56,8 @@ export interface PurposeRule {
   recommendedDocumentId: string;
   sourceId: string;
   priority: number;
+  isDemo: boolean;
+  isPublished: boolean;
 }
 
 export interface Fee { documentKind: DocumentKind; documentId: string; amountCents: number; description: string; }

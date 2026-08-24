@@ -75,8 +75,8 @@ describe("document selection", () => {
       { id: "employment-id", name: "Employment identification card", description: "A purpose-specific sample card.", agencyId: null, jurisdictionId: "us-demo" },
     );
     catalog.purposeRules.push(
-      { id: "other-voting-rule", jurisdictionId: "us-other", purposeId: "voting", acceptedDocumentIds: ["other-state-id", "passport"], recommendedDocumentId: "other-state-id", sourceId: "demo-voting-source", priority: 1 },
-      { id: "demo-employment-rule", jurisdictionId: "us-demo", purposeId: "employment", acceptedDocumentIds: ["employment-id"], recommendedDocumentId: "employment-id", sourceId: "demo-voting-source", priority: 1 },
+      { id: "other-voting-rule", jurisdictionId: "us-other", purposeId: "voting", acceptedDocumentIds: ["other-state-id", "passport"], recommendedDocumentId: "other-state-id", sourceId: "demo-voting-source", priority: 1, isDemo: true, isPublished: true },
+      { id: "demo-employment-rule", jurisdictionId: "us-demo", purposeId: "employment", acceptedDocumentIds: ["employment-id"], recommendedDocumentId: "employment-id", sourceId: "demo-voting-source", priority: 1, isDemo: true, isPublished: true },
     );
 
     const documentIds = getAvailableIdentityDocuments(catalog, "us-demo", "voting").map((document) => document.id);

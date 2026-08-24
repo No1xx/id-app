@@ -29,6 +29,8 @@ The migration explicitly grants read-only Data API access to `anon` and `authent
 npm test
 npm run lint
 npm run build
+# With the Supabase CLI and local stack available:
+npm run test:db
 ```
 
 ## Architecture
@@ -40,3 +42,12 @@ npm run build
 - `supabase/migrations` contains the normalized PostgreSQL schema, indexes, RLS, grants, and demo seed.
 
 The schema supports hierarchical jurisdictions, reusable purposes, identity and supporting documents, AND/OR/one-of-N requirement groups, document dependencies, issuing agencies, official-source verification metadata, and fees.
+
+## Pilot State v1 data governance
+
+- [Jurisdiction data-entry procedure](docs/jurisdiction-data-entry.md)
+- [Published-rule verification checklist](docs/rule-verification-checklist.md)
+- [Scenario fixture format](docs/scenario-testing.md)
+- [Rule verification record template](docs/templates/rule-verification.md)
+
+No real voter-identification rules are included yet. Production rules cannot be published unless their official source is published, verified, non-demo, and within its review window. Demo rules and sources remain explicitly labeled and isolated from production validation.

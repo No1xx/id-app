@@ -19,7 +19,7 @@ export const demoCatalog: Catalog = {
     { id: "proof-of-residence", name: "Proof of residence", description: "A document showing a current residential address.", estimatedFeeCents: null },
     { id: "citizenship-documentation", name: "Citizenship documentation", description: "A document that demonstrates citizenship status.", estimatedFeeCents: null },
   ],
-  sources: [{ id: "demo-voting-source", title: "Sample rule data — replace with a verified state source", url: "https://www.usa.gov/voter-id", issuingAuthority: "Demo State (sample only)", effectiveDate: null, lastVerifiedDate: null, verificationStatus: "demo_unverified", isDemo: true }],
+  sources: [{ id: "demo-voting-source", title: "Sample rule data — replace with a verified state source", url: "https://www.usa.gov/voter-id", issuingAuthority: "Demo State (sample only)", effectiveDate: null, lastVerifiedDate: null, reviewDueDate: null, verificationStatus: "demo_unverified", isDemo: true, isPublished: true }],
   requirementGroups: [{
     id: "state-id-core-documents", targetDocumentId: "state-id", label: "Sample core documents", operator: "and", minimumRequired: 3, sortOrder: 1,
     requirements: [
@@ -28,6 +28,6 @@ export const demoCatalog: Catalog = {
       { id: "req-residence", kind: "supporting", documentId: "proof-of-residence", label: "Proof of residence", optional: false, sortOrder: 3 },
     ],
   }],
-  purposeRules: [{ id: "demo-voting-rule", jurisdictionId: "us-demo", purposeId: "voting", acceptedDocumentIds: ["driver-license", "state-id", "passport", "election-id"], recommendedDocumentId: "state-id", sourceId: "demo-voting-source", priority: 1 }],
+  purposeRules: [{ id: "demo-voting-rule", jurisdictionId: "us-demo", purposeId: "voting", acceptedDocumentIds: ["driver-license", "state-id", "passport", "election-id"], recommendedDocumentId: "state-id", sourceId: "demo-voting-source", priority: 1, isDemo: true, isPublished: true }],
   fees: [{ documentKind: "identity", documentId: "state-id", amountCents: 1000, description: "Sample estimated government fee" }],
 };
