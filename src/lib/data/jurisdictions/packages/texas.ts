@@ -28,7 +28,7 @@ export const texasJurisdictionPackage = {
     reviewedAt: null,
     reviewedBy: null,
     checklistPath: "docs/verifications/us-tx-voting.md",
-    notes: "Scaffold only. No Texas voter-identification rule, source, document, requirement, or fee data has been entered or published.",
+    notes: "Verified Data v1 is blocked pending a reviewed source packet. No Texas voter-identification rule, source, document, requirement, or fee data has been entered or published. See docs/texas/.",
   },
   scenarios: [
     {

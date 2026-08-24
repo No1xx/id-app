@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(10);
+select plan(14);
 
 select has_column(
   'public',
@@ -124,6 +124,34 @@ select throws_ok(
   'P0001',
   'Unpublish dependent purpose rules before changing their source publication or verification state.',
   'a source cannot become stale while a published rule depends on it'
+);
+
+select lives_ok(
+  $$update public.purpose_rules set is_published = false where slug = 'pgtap-verified-rule'$$,
+  'a production rule can be explicitly withdrawn before its source'
+);
+
+select lives_ok(
+  $$
+    update public.official_sources
+    set verification_status = 'stale', is_published = false
+    where slug = 'pgtap-current-source'
+  $$,
+  'a withdrawn source can be marked stale after dependent rules are unpublished'
+);
+
+set local role anon;
+
+select results_eq(
+  $$select count(*) from public.purpose_rules where slug = 'pgtap-verified-rule'$$,
+  array[0::bigint],
+  'the publishable role cannot read a withdrawn rule'
+);
+
+select results_eq(
+  $$select count(*) from public.official_sources where slug = 'pgtap-current-source'$$,
+  array[0::bigint],
+  'the publishable role cannot read a withdrawn stale source'
 );
 
 select * from finish();

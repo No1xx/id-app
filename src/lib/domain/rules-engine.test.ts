@@ -38,6 +38,12 @@ describe("evaluateIdPath", () => {
     expect(result.applicableJurisdiction.id).toBe("us-demo");
   });
 
+  it("rejects an incomplete rule instead of constructing an unsupported result", () => {
+    const catalog = structuredClone(demoCatalog);
+    catalog.identityDocuments = catalog.identityDocuments.filter((document) => document.id !== "state-id");
+    expect(() => evaluateIdPath(catalog, baseInput)).toThrow("The rule catalog is incomplete.");
+  });
+
   it("uses sort order deterministically for OR requirements", () => {
     const catalog = structuredClone(demoCatalog);
     catalog.requirementGroups[0].operator = "or";

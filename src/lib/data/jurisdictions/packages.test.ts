@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { JurisdictionDataPackage } from "./types";
 import { productionJurisdictionPackages } from "./packages";
+import { texasJurisdictionPackage } from "./packages/texas";
 import { validateJurisdictionPackage } from "./validate-package";
 
 const context = {
@@ -36,6 +37,31 @@ function codes(dataPackage: JurisdictionDataPackage) {
 describe("production jurisdiction packages", () => {
   it.each(productionJurisdictionPackages)("validates $jurisdiction.slug before migration", (dataPackage) => {
     expect(validateJurisdictionPackage(dataPackage, context)).toEqual([]);
+  });
+
+  it("keeps Texas inactive and rule-empty until reviewed source material is supplied", () => {
+    expect(texasJurisdictionPackage.jurisdiction).toMatchObject({ slug: "us-tx", coverageStatus: "research", isDemo: false, isActive: false });
+    expect({
+      issuingAgencies: texasJurisdictionPackage.issuingAgencies,
+      identityDocuments: texasJurisdictionPackage.identityDocuments,
+      supportingDocuments: texasJurisdictionPackage.supportingDocuments,
+      officialSources: texasJurisdictionPackage.officialSources,
+      purposeRules: texasJurisdictionPackage.purposeRules,
+      acceptedDocuments: texasJurisdictionPackage.acceptedDocuments,
+      requirementGroups: texasJurisdictionPackage.requirementGroups,
+      documentRequirements: texasJurisdictionPackage.documentRequirements,
+      fees: texasJurisdictionPackage.fees,
+    }).toEqual({
+      issuingAgencies: [],
+      identityDocuments: [],
+      supportingDocuments: [],
+      officialSources: [],
+      purposeRules: [],
+      acceptedDocuments: [],
+      requirementGroups: [],
+      documentRequirements: [],
+      fees: [],
+    });
   });
 
   it("detects missing source references and duplicate slugs", () => {

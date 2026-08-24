@@ -45,6 +45,15 @@ describe("synthetic production catalog integration", () => {
     expect(selected.purposeRules.some((rule) => rule.isDemo)).toBe(false);
   });
 
+  it("removes a withdrawn source and its rule without restoring demo results", () => {
+    const catalog = syntheticProductionCatalog();
+    catalog.sources.find((source) => source.id === "synthetic-employment-source")!.isPublished = false;
+    const selected = selectCatalogAudience(filterPublicReferenceData(catalog, "2026-08-24"));
+    expect(selected.sources).toEqual([]);
+    expect(selected.purposeRules).toEqual([]);
+    expect(getRuleAvailability(selected, "us-synthetic-a", "employment")).toBe("unavailable");
+  });
+
   it("returns a safe unavailable result for a production state with no published rule", () => {
     const catalog = syntheticProductionCatalog();
     catalog.purposeRules = catalog.purposeRules.filter((rule) => rule.isDemo);

@@ -52,5 +52,8 @@ The schema supports hierarchical jurisdictions, reusable purposes, identity and 
 - [Rule verification record template](docs/templates/rule-verification.md)
 - [Jurisdiction package review](docs/jurisdiction-package-review.md)
 - [Coverage promotion and withdrawal](docs/coverage-lifecycle.md)
+- [Texas source inventory](docs/texas/source-inventory.md)
+- [Texas coverage completeness](docs/texas/coverage-completeness.md)
+- [Texas publication readiness](docs/texas/publication-readiness.md)
 
 Texas is present only as an inactive research scaffold. No real voter-identification rules are included yet. Production rules cannot be published unless their official source is published, verified, non-demo, and within its review window. Demo rules and sources remain explicitly labeled and isolated from production validation.
