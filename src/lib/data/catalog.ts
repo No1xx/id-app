@@ -1,0 +1,83 @@
+import "server-only";
+
+import { createClient } from "@supabase/supabase-js";
+import { demoCatalog } from "./demo-catalog";
+import type { Catalog, DocumentKind, JurisdictionLevel, RequirementOperator } from "@/lib/domain/types";
+
+export type CatalogMode = "supabase" | "demo";
+
+function configuredClient() {
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  return url && key ? createClient(url, key, { auth: { persistSession: false } }) : null;
+}
+
+export async function getCatalog(): Promise<{ catalog: Catalog; mode: CatalogMode }> {
+  const supabase = configuredClient();
+  if (!supabase) return { catalog: demoCatalog, mode: "demo" };
+
+  try {
+    const [jurisdictionsResult, purposesResult, agenciesResult, identityResult, supportingResult, sourcesResult, groupsResult, requirementsResult, rulesResult, acceptedResult, feesResult] = await Promise.all([
+      supabase.from("jurisdictions").select("id, slug, parent_id, level, code, name").eq("is_active", true),
+      supabase.from("purposes").select("id, slug, name, description").eq("is_active", true),
+      supabase.from("issuing_agencies").select("id, slug, name, short_name, website_url").eq("is_active", true),
+      supabase.from("identity_documents").select("id, slug, name, description, issuing_agency_id, jurisdiction_id").eq("is_active", true),
+      supabase.from("supporting_documents").select("id, slug, name, description, estimated_fee_cents").eq("is_active", true),
+      supabase.from("official_sources").select("id, slug, title, url, issuing_authority, effective_date, last_verified_date, verification_status, is_demo").eq("is_published", true),
+      supabase.from("requirement_groups").select("id, slug, target_identity_document_id, label, operator, minimum_required, sort_order").eq("is_active", true),
+      supabase.from("document_requirements").select("id, slug, requirement_group_id, required_document_kind, required_identity_document_id, required_supporting_document_id, label, is_optional").eq("is_active", true),
+      supabase.from("purpose_rules").select("id, slug, jurisdiction_id, purpose_id, recommended_identity_document_id, official_source_id, priority").eq("is_published", true),
+      supabase.from("purpose_rule_accepted_documents").select("purpose_rule_id, identity_document_id"),
+      supabase.from("fees").select("document_kind, identity_document_id, supporting_document_id, amount_cents, description").eq("is_current", true),
+    ]);
+
+    const results = [jurisdictionsResult, purposesResult, agenciesResult, identityResult, supportingResult, sourcesResult, groupsResult, requirementsResult, rulesResult, acceptedResult, feesResult];
+    const error = results.find((result) => result.error)?.error;
+    if (error) throw error;
+
+    const jurisdictions = jurisdictionsResult.data ?? [];
+    const purposes = purposesResult.data ?? [];
+    const agencies = agenciesResult.data ?? [];
+    const identityDocuments = identityResult.data ?? [];
+    const supportingDocuments = supportingResult.data ?? [];
+    const sources = sourcesResult.data ?? [];
+    const groups = groupsResult.data ?? [];
+    const requirements = requirementsResult.data ?? [];
+    const rules = rulesResult.data ?? [];
+    const accepted = acceptedResult.data ?? [];
+    const fees = feesResult.data ?? [];
+
+    const jurisdictionSlug = new Map(jurisdictions.map((item) => [item.id, item.slug]));
+    const purposeSlug = new Map(purposes.map((item) => [item.id, item.slug]));
+    const agencySlug = new Map(agencies.map((item) => [item.id, item.slug]));
+    const identitySlug = new Map(identityDocuments.map((item) => [item.id, item.slug]));
+    const supportingSlug = new Map(supportingDocuments.map((item) => [item.id, item.slug]));
+    const sourceSlug = new Map(sources.map((item) => [item.id, item.slug]));
+
+    const catalog: Catalog = {
+      jurisdictions: jurisdictions.map((item) => ({ id: item.slug, parentId: item.parent_id ? jurisdictionSlug.get(item.parent_id) ?? null : null, level: item.level as JurisdictionLevel, code: item.code, name: item.name })),
+      purposes: purposes.map((item) => ({ id: item.slug, name: item.name, description: item.description })),
+      agencies: agencies.map((item) => ({ id: item.slug, name: item.name, shortName: item.short_name, websiteUrl: item.website_url })),
+      identityDocuments: identityDocuments.map((item) => ({ id: item.slug, name: item.name, description: item.description, agencyId: item.issuing_agency_id ? agencySlug.get(item.issuing_agency_id) ?? null : null, jurisdictionId: item.jurisdiction_id ? jurisdictionSlug.get(item.jurisdiction_id) ?? null : null })),
+      supportingDocuments: supportingDocuments.map((item) => ({ id: item.slug, name: item.name, description: item.description, estimatedFeeCents: item.estimated_fee_cents })),
+      sources: sources.map((item) => ({ id: item.slug, title: item.title, url: item.url, issuingAuthority: item.issuing_authority, effectiveDate: item.effective_date, lastVerifiedDate: item.last_verified_date, verificationStatus: item.verification_status, isDemo: item.is_demo })),
+      requirementGroups: groups.map((group) => ({
+        id: group.slug,
+        targetDocumentId: identitySlug.get(group.target_identity_document_id) ?? "",
+        label: group.label,
+        operator: group.operator as RequirementOperator,
+        minimumRequired: group.minimum_required,
+        sortOrder: group.sort_order,
+        requirements: requirements.filter((item) => item.requirement_group_id === group.id).map((item) => ({ id: item.slug, kind: item.required_document_kind as DocumentKind, documentId: item.required_document_kind === "identity" ? identitySlug.get(item.required_identity_document_id) ?? "" : supportingSlug.get(item.required_supporting_document_id) ?? "", label: item.label, optional: item.is_optional })),
+      })),
+      purposeRules: rules.map((rule) => ({ id: rule.slug, jurisdictionId: jurisdictionSlug.get(rule.jurisdiction_id) ?? "", purposeId: purposeSlug.get(rule.purpose_id) ?? "", acceptedDocumentIds: accepted.filter((item) => item.purpose_rule_id === rule.id).map((item) => identitySlug.get(item.identity_document_id) ?? "").filter(Boolean), recommendedDocumentId: identitySlug.get(rule.recommended_identity_document_id) ?? "", sourceId: sourceSlug.get(rule.official_source_id) ?? "", priority: rule.priority })),
+      fees: fees.map((fee) => ({ documentKind: fee.document_kind as DocumentKind, documentId: fee.document_kind === "identity" ? identitySlug.get(fee.identity_document_id) ?? "" : supportingSlug.get(fee.supporting_document_id) ?? "", amountCents: fee.amount_cents, description: fee.description })),
+    };
+
+    if (!catalog.purposeRules.length) throw new Error("No published purpose rules were returned.");
+    return { catalog, mode: "supabase" };
+  } catch (error) {
+    console.warn("Supabase catalog unavailable; using demo catalog.", error);
+    return { catalog: demoCatalog, mode: "demo" };
+  }
+}

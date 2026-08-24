@@ -1,0 +1,33 @@
+import type { Catalog } from "../domain/types";
+
+export const demoCatalog: Catalog = {
+  jurisdictions: [
+    { id: "us", parentId: null, level: "country", code: "US", name: "United States" },
+    { id: "us-demo", parentId: "us", level: "state", code: "DS", name: "Demo State" },
+  ],
+  purposes: [{ id: "voting", name: "Voting", description: "Identification guidance for voting-related requirements." }],
+  agencies: [{ id: "demo-dmv", name: "Demo State Motor Vehicle Agency", shortName: "Demo DMV", websiteUrl: "https://www.usa.gov/state-motor-vehicle-services" }],
+  identityDocuments: [
+    { id: "driver-license", name: "Driver license", description: "A current driver license issued by an accepted authority.", agencyId: "demo-dmv", jurisdictionId: "us-demo" },
+    { id: "state-id", name: "State identification card", description: "A non-driver photo identification card.", agencyId: "demo-dmv", jurisdictionId: "us-demo" },
+    { id: "passport", name: "U.S. passport", description: "A current passport book or card.", agencyId: null, jurisdictionId: "us" },
+    { id: "election-id", name: "Election identification card", description: "An election-specific identification document.", agencyId: null, jurisdictionId: "us-demo" },
+  ],
+  supportingDocuments: [
+    { id: "birth-certificate", name: "Birth certificate", description: "A certified copy of a birth record.", estimatedFeeCents: null },
+    { id: "social-security-document", name: "Social Security document", description: "A document showing a Social Security number.", estimatedFeeCents: null },
+    { id: "proof-of-residence", name: "Proof of residence", description: "A document showing a current residential address.", estimatedFeeCents: null },
+    { id: "citizenship-documentation", name: "Citizenship documentation", description: "A document that demonstrates citizenship status.", estimatedFeeCents: null },
+  ],
+  sources: [{ id: "demo-voting-source", title: "Sample rule data — replace with a verified state source", url: "https://www.usa.gov/voter-id", issuingAuthority: "Demo State (sample only)", effectiveDate: null, lastVerifiedDate: null, verificationStatus: "demo_unverified", isDemo: true }],
+  requirementGroups: [{
+    id: "state-id-core-documents", targetDocumentId: "state-id", label: "Sample core documents", operator: "and", minimumRequired: 3, sortOrder: 1,
+    requirements: [
+      { id: "req-birth-certificate", kind: "supporting", documentId: "birth-certificate", label: "Birth certificate", optional: false },
+      { id: "req-social-security", kind: "supporting", documentId: "social-security-document", label: "Social Security document", optional: false },
+      { id: "req-residence", kind: "supporting", documentId: "proof-of-residence", label: "Proof of residence", optional: false },
+    ],
+  }],
+  purposeRules: [{ id: "demo-voting-rule", jurisdictionId: "us-demo", purposeId: "voting", acceptedDocumentIds: ["driver-license", "state-id", "passport", "election-id"], recommendedDocumentId: "state-id", sourceId: "demo-voting-source", priority: 1 }],
+  fees: [{ documentKind: "identity", documentId: "state-id", amountCents: 1000, description: "Sample estimated government fee" }],
+};

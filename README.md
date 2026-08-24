@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ID App MVP
 
-## Getting Started
+ID App is a mobile-first guided questionnaire that maps:
 
-First, run the development server:
+**Location → required ID → documents on hand → missing requirements → recommended path → official source**
+
+The MVP is nonpartisan, does not assess legal voting eligibility, and never asks for document numbers or uploads. Questionnaire answers stay in the browser’s in-memory flow state and are not written to Supabase.
+
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Without Supabase environment variables, the app uses an in-repository fictional “Demo State” catalog. Every demo rule and fee is visibly labeled as unverified sample data.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Connect Supabase
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Copy `.env.example` to `.env.local` and add the project URL and a **publishable** key.
+2. Apply the migrations in `supabase/migrations` to the project in filename order.
+3. Restart the Next.js server.
 
-## Learn More
+The migration explicitly grants read-only Data API access to `anon` and `authenticated`, enables RLS on every public table, and adds SELECT policies for active/published reference rows. Do not use a secret or `service_role` key in the frontend.
 
-To learn more about Next.js, take a look at the following resources:
+## Commands
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm test
+npm run lint
+npm run build
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Architecture
 
-## Deploy on Vercel
+- `src/lib/domain/rules-engine.ts` contains the UI-independent rules/path engine.
+- `src/lib/data/catalog.ts` maps normalized Supabase tables into the domain catalog.
+- `src/lib/data/demo-catalog.ts` is the matching local fallback dataset.
+- `src/app/(flow)` contains the questionnaire routes and shared state boundary.
+- `supabase/migrations` contains the normalized PostgreSQL schema, indexes, RLS, grants, and demo seed.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The schema supports hierarchical jurisdictions, reusable purposes, identity and supporting documents, AND/OR/one-of-N requirement groups, document dependencies, issuing agencies, official-source verification metadata, and fees.
