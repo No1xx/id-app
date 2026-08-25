@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { changeCountry, changeJurisdiction, type FlowAnswers } from "./flow-answers";
+import { changeCountry, changeJurisdiction, setIdentityDocumentStatus, toggleIdentityDocument, type FlowAnswers } from "./flow-answers";
 
 const answers: FlowAnswers = {
   countryId: "us",
   jurisdictionId: "synthetic-a",
   purposeId: "employment",
   identityDocumentIds: ["synthetic-a-id"],
+  identityDocumentStatuses: { "synthetic-a-id": "current" },
   supportingDocumentIds: ["synthetic-proof"],
 };
 
@@ -15,6 +16,7 @@ describe("location answer changes", () => {
       ...answers,
       jurisdictionId: "synthetic-b",
       identityDocumentIds: [],
+      identityDocumentStatuses: {},
       supportingDocumentIds: [],
     });
   });
@@ -25,7 +27,21 @@ describe("location answer changes", () => {
       countryId: "synthetic-country",
       jurisdictionId: "",
       identityDocumentIds: [],
+      identityDocumentStatuses: {},
       supportingDocumentIds: [],
     });
+  });
+});
+
+describe("identity document answers", () => {
+  it("records a current status when a document is selected", () => {
+    const next = toggleIdentityDocument({ ...answers, identityDocumentIds: [], identityDocumentStatuses: {} }, "synthetic-a-id");
+    expect(next.identityDocumentIds).toEqual(["synthetic-a-id"]);
+    expect(next.identityDocumentStatuses).toEqual({ "synthetic-a-id": "current" });
+  });
+
+  it("updates expiration status only for selected documents", () => {
+    expect(setIdentityDocumentStatus(answers, "synthetic-a-id", "expired").identityDocumentStatuses).toEqual({ "synthetic-a-id": "expired" });
+    expect(setIdentityDocumentStatus({ ...answers, identityDocumentIds: [] }, "synthetic-a-id", "expired")).toEqual({ ...answers, identityDocumentIds: [] });
   });
 });

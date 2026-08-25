@@ -1,9 +1,15 @@
 "use client";
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import type { Catalog } from "@/lib/domain/types";
+import type { Catalog, IdentityDocumentStatus } from "@/lib/domain/types";
 import type { CatalogMode } from "@/lib/data/catalog-policy";
-import { changeCountry, changeJurisdiction, type FlowAnswers } from "@/lib/domain/flow-answers";
+import {
+  changeCountry,
+  changeJurisdiction,
+  setIdentityDocumentStatus as assignIdentityDocumentStatus,
+  toggleIdentityDocument as toggleIdentityDocumentAnswer,
+  type FlowAnswers,
+} from "@/lib/domain/flow-answers";
 
 interface FlowContextValue {
   catalog: Catalog;
@@ -13,6 +19,7 @@ interface FlowContextValue {
   selectCountry: (id: string) => void;
   selectJurisdiction: (id: string) => void;
   toggleIdentityDocument: (id: string) => void;
+  setIdentityDocumentStatus: (id: string, status: IdentityDocumentStatus) => void;
   toggleSupportingDocument: (id: string) => void;
   reset: () => void;
 }
@@ -25,6 +32,7 @@ function initialAnswers(catalog: Catalog): FlowAnswers {
     jurisdictionId: "",
     purposeId: catalog.purposes[0]?.id ?? "voting",
     identityDocumentIds: [],
+    identityDocumentStatuses: {},
     supportingDocumentIds: [],
   };
 }
@@ -40,7 +48,8 @@ export function FlowProvider({ catalog, catalogMode, children }: { catalog: Cata
     updateAnswers: (update) => setAnswers((current) => ({ ...current, ...update })),
     selectCountry: (id) => setAnswers((current) => changeCountry(current, id)),
     selectJurisdiction: (id) => setAnswers((current) => changeJurisdiction(current, id)),
-    toggleIdentityDocument: (id) => setAnswers((current) => ({ ...current, identityDocumentIds: current.identityDocumentIds.includes(id) ? current.identityDocumentIds.filter((item) => item !== id) : [...current.identityDocumentIds, id] })),
+    toggleIdentityDocument: (id) => setAnswers((current) => toggleIdentityDocumentAnswer(current, id)),
+    setIdentityDocumentStatus: (id, status) => setAnswers((current) => assignIdentityDocumentStatus(current, id, status)),
     toggleSupportingDocument: (id) => setAnswers((current) => ({ ...current, supportingDocumentIds: current.supportingDocumentIds.includes(id) ? current.supportingDocumentIds.filter((item) => item !== id) : [...current.supportingDocumentIds, id] })),
     reset: () => setAnswers(defaults),
   }), [answers, catalog, catalogMode, defaults]);

@@ -20,6 +20,7 @@ export const texasJurisdictionPackage = {
   acceptedDocuments: [],
   requirementGroups: [],
   documentRequirements: [],
+  documentDependencies: [],
   fees: [],
   verification: {
     coverageStatus: "research",

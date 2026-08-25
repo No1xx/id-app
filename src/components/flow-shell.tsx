@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "./logo";
 import { LockIcon } from "./icons";
@@ -23,6 +24,7 @@ export function FlowShell({ children, demoMode = false }: { children: React.Reac
             <Logo />
             <div className="flex items-center gap-2 sm:gap-3">
               {demoMode && <span className="rounded-full border border-[#d9b947] bg-[#fff7d9] px-3 py-1.5 text-xs font-black uppercase tracking-[0.1em] text-[#65531f]">Demo mode</span>}
+              <Link href="/privacy" className="hidden text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] sm:inline">Privacy</Link>
               <span className="flex items-center gap-2 text-xs font-semibold text-[var(--muted)]"><LockIcon className="h-4 w-4" /><span className="hidden sm:inline">Answers stay on this device</span><span className="sm:hidden">Private</span></span>
             </div>
           </div>

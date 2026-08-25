@@ -27,11 +27,14 @@ Each fixture contains:
 - expected recommended-document slug;
 - ordered possessed and missing requirement IDs;
 - ordered step statuses;
-- expected official-source slug.
+- expected official-source slug;
+- optional route `confidence` and `matchedDocumentId` when the fixture exercises a listed-ID match or confirmation path.
 
 The shared test passes result fixtures through `evaluateIdPath`. An `unsupported` fixture documents the intentional absence of a published rule and is checked with the safe rule-availability path. A change to rules, ordering, or scoping must therefore update an explicit reviewed expectation.
 
 The Texas scaffold starts with one `unsupported` scenario. It must not be changed to `result` until reviewed source and rule data have passed package validation and publication review.
+
+Indiana public fixtures are `result` cases for the published SOS subset.
 
 ## Minimum cases for a real pilot
 

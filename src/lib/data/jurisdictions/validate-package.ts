@@ -63,6 +63,7 @@ export function validateJurisdictionPackage(
     ["purposeRules", dataPackage.purposeRules.map((item) => item.slug)],
     ["requirementGroups", dataPackage.requirementGroups.map((item) => item.slug)],
     ["documentRequirements", dataPackage.documentRequirements.map((item) => item.slug)],
+    ["documentDependencies", dataPackage.documentDependencies.map((item) => item.slug)],
     ["fees", dataPackage.fees.map((item) => item.slug)],
     ["scenarios", dataPackage.scenarios.map((item) => item.id)],
   ];
@@ -144,6 +145,13 @@ export function validateJurisdictionPackage(
     if (!groups.has(requirement.requirementGroupSlug)) add("incomplete_requirement_group", `documentRequirements.${index}.requirementGroupSlug`, `Unknown requirement group: ${requirement.requirementGroupSlug}`);
     const documentExists = requirement.documentKind === "identity" ? identityJurisdictions.has(requirement.documentSlug) : supportingDocuments.has(requirement.documentSlug);
     if (!documentExists) add("invalid_document_reference", `documentRequirements.${index}.documentSlug`, `Unknown ${requirement.documentKind} document: ${requirement.documentSlug}`);
+  }
+  for (const [index, dependency] of dataPackage.documentDependencies.entries()) {
+    const dependentExists = dependency.dependentKind === "identity" ? identityJurisdictions.has(dependency.dependentDocumentSlug) : supportingDocuments.has(dependency.dependentDocumentSlug);
+    const prerequisiteExists = dependency.prerequisiteKind === "identity" ? identityJurisdictions.has(dependency.prerequisiteDocumentSlug) : supportingDocuments.has(dependency.prerequisiteDocumentSlug);
+    if (!dependentExists) add("invalid_document_reference", `documentDependencies.${index}.dependentDocumentSlug`, `Unknown ${dependency.dependentKind} document: ${dependency.dependentDocumentSlug}`);
+    if (!prerequisiteExists) add("invalid_document_reference", `documentDependencies.${index}.prerequisiteDocumentSlug`, `Unknown ${dependency.prerequisiteKind} document: ${dependency.prerequisiteDocumentSlug}`);
+    if (dependency.officialSourceSlug && !sources.has(dependency.officialSourceSlug)) add("missing_source_reference", `documentDependencies.${index}.officialSourceSlug`, `Unknown official source: ${dependency.officialSourceSlug}`);
   }
 
   for (const [index, fee] of dataPackage.fees.entries()) {
