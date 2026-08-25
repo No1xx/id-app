@@ -21,7 +21,7 @@ function validSyntheticPackage(): JurisdictionDataPackage {
     identityDocuments: [{ slug: "synthetic-id", jurisdictionSlug: "us-sx", issuingAgencySlug: "synthetic-agency", name: "Synthetic ID", description: "Non-voting test data.", expirationRequired: true, isActive: false }],
     supportingDocuments: [{ slug: "synthetic-proof", name: "Synthetic proof", description: "Non-voting test data.", estimatedFeeCents: null, isActive: false }],
     officialSources: [{ slug: "synthetic-source", issuingAgencySlug: "synthetic-agency", title: "Synthetic source", url: "https://example.gov/source", issuingAuthority: "Synthetic Agency", effectiveDate: null, lastVerifiedDate: null, reviewDueDate: null, verificationStatus: "needs_review", isDemo: false, isPublished: false }],
-    purposeRules: [{ slug: "synthetic-rule", jurisdictionSlug: "us-sx", purposeSlug: "employment", recommendedIdentityDocumentSlug: "synthetic-id", officialSourceSlug: "synthetic-source", priority: 1, expiredAcceptance: "none", expiredAfterDate: null, isDemo: false, isPublished: false, verification: { status: "needs_review", preparedAt: "2026-08-24", preparedBy: "Test preparer", reviewedAt: null, reviewedBy: null, checklistPath: "docs/test.md" } }],
+    purposeRules: [{ slug: "synthetic-rule", jurisdictionSlug: "us-sx", purposeSlug: "employment", recommendedIdentityDocumentSlug: "synthetic-id", officialSourceSlug: "synthetic-source", priority: 1, expiredAcceptance: "none", expiredAfterDate: null, obtainGuidance: null, isDemo: false, isPublished: false, verification: { status: "needs_review", preparedAt: "2026-08-24", preparedBy: "Test preparer", reviewedAt: null, reviewedBy: null, checklistPath: "docs/test.md" } }],
     acceptedDocuments: [{ purposeRuleSlug: "synthetic-rule", identityDocumentSlug: "synthetic-id" }, { purposeRuleSlug: "synthetic-rule", identityDocumentSlug: "national-test-id" }],
     requirementGroups: [{ slug: "synthetic-group", targetIdentityDocumentSlug: "synthetic-id", label: "Synthetic group", operator: "and", minimumRequired: 1, sortOrder: 1, isActive: false }],
     documentRequirements: [{ slug: "synthetic-requirement", requirementGroupSlug: "synthetic-group", documentKind: "supporting", documentSlug: "synthetic-proof", label: "Synthetic proof", optional: false, sortOrder: 1, isActive: false }],
@@ -42,9 +42,11 @@ describe("production jurisdiction packages", () => {
   });
 
   it("keeps Indiana inactive, unpublished, and without a public result", () => {
-    expect(indianaJurisdictionPackage.jurisdiction).toMatchObject({ slug: "us-in", coverageStatus: "research", isDemo: false, isActive: false });
-    expect(indianaJurisdictionPackage.purposeRules.every((rule) => rule.isPublished === false)).toBe(true);
-    expect(indianaJurisdictionPackage.scenarios.every((scenario) => scenario.expected.outcome === "unsupported")).toBe(true);
+    expect(indianaJurisdictionPackage.jurisdiction).toMatchObject({ slug: "us-in", coverageStatus: "review", isDemo: false, isActive: false });
+    expect(indianaJurisdictionPackage.scenarios.some((scenario) => scenario.expected.outcome === "unsupported")).toBe(true);
+    expect(indianaJurisdictionPackage.purposeRules.every((rule) => rule.isPublished === false && rule.verification?.reviewedBy == null)).toBe(true);
+    expect(indianaJurisdictionPackage.fees.every((fee) => fee.isCurrent === false)).toBe(true);
+    expect(indianaJurisdictionPackage.purposeRules[0].obtainGuidance).toContain("Public Law 109-2005");
   });
 
   it("keeps Texas inactive and rule-empty until reviewed source material is supplied", () => {

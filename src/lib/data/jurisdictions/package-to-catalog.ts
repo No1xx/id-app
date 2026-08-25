@@ -99,6 +99,7 @@ export function unpublishedPackageToCatalog(dataPackage: JurisdictionDataPackage
       priority: rule.priority,
       expiredAcceptance: rule.expiredAcceptance,
       expiredAfterDate: rule.expiredAfterDate,
+      obtainGuidance: rule.obtainGuidance,
       isDemo: rule.isDemo,
       isPublished: rule.isPublished,
     })),

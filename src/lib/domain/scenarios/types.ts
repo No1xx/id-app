@@ -1,4 +1,4 @@
-import type { RuleInput } from "../types";
+import type { RouteConfidence, RuleInput } from "../types";
 
 export interface JurisdictionScenarioFixture {
   id: string;
@@ -12,6 +12,8 @@ export interface JurisdictionScenarioFixture {
     missingRequirementIds: string[];
     stepStatuses: string[];
     sourceId: string;
+    confidence?: RouteConfidence;
+    matchedDocumentId?: string | null;
   } | {
     outcome: "unsupported";
   };

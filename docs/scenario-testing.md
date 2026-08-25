@@ -27,7 +27,8 @@ Each fixture contains:
 - expected recommended-document slug;
 - ordered possessed and missing requirement IDs;
 - ordered step statuses;
-- expected official-source slug.
+- expected official-source slug;
+- optional route `confidence` and `matchedDocumentId` when the fixture exercises a listed-ID match or confirmation path.
 
 The shared test passes result fixtures through `evaluateIdPath`. An `unsupported` fixture documents the intentional absence of a published rule and is checked with the safe rule-availability path. A change to rules, ordering, or scoping must therefore update an explicit reviewed expectation.
 

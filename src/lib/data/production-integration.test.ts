@@ -17,7 +17,7 @@ function syntheticProductionCatalog(): Catalog {
     { id: "synthetic-national-id", name: "Synthetic national ID", description: "Non-voting synthetic national ID.", agencyId: null, jurisdictionId: "us", expirationRequired: true },
   );
   catalog.sources.push({ id: "synthetic-employment-source", title: "Synthetic employment source", url: "https://example.gov/synthetic-employment", issuingAuthority: "Synthetic Authority", effectiveDate: null, lastVerifiedDate: "2026-08-24", reviewDueDate: "2099-12-31", verificationStatus: "verified", isDemo: false, isPublished: true });
-  catalog.purposeRules.push({ id: "synthetic-a-employment-rule", jurisdictionId: "us-synthetic-a", purposeId: "employment", acceptedDocumentIds: ["synthetic-a-id", "synthetic-national-id", "synthetic-b-id"], recommendedDocumentId: "synthetic-a-id", sourceId: "synthetic-employment-source", priority: 1, expiredAcceptance: "none", expiredAfterDate: null, isDemo: false, isPublished: true });
+  catalog.purposeRules.push({ id: "synthetic-a-employment-rule", jurisdictionId: "us-synthetic-a", purposeId: "employment", acceptedDocumentIds: ["synthetic-a-id", "synthetic-national-id", "synthetic-b-id"], recommendedDocumentId: "synthetic-a-id", sourceId: "synthetic-employment-source", priority: 1, expiredAcceptance: "none", expiredAfterDate: null, obtainGuidance: null, isDemo: false, isPublished: true });
   return catalog;
 }
 

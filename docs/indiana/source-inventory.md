@@ -1,6 +1,6 @@
 # Indiana source inventory
 
-Inventory status: **research draft from official SOS pages — independent review required**  
+Inventory status: **review draft from official SOS pages — independent review required**  
 Jurisdiction: `us-in`  
 Purpose: `voting`  
 Access date: 2026-08-25  

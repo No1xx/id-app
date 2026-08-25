@@ -58,6 +58,10 @@ export default function ResultsPage() {
 
   const copy = confidenceCopy(result.confidence);
   const otherRoutes = result.routes.filter((route) => route.ruleId !== result.ruleId);
+  const displayedDocument = result.matchedDocument ?? result.recommendedDocument;
+  const displayedAgency = displayedDocument.agencyId
+    ? catalog.agencies.find((agency) => agency.id === displayedDocument.agencyId) ?? null
+    : null;
 
   return (
     <div className="route-enter mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-11">
@@ -96,10 +100,10 @@ export default function ResultsPage() {
           <div className="rounded-[1.75rem] bg-[var(--ink)] p-6 text-white">
             <p className="text-xs font-black uppercase tracking-[0.15em] text-white/60">{result.confidence === "obtain_path" ? "Document in this path" : "Listed document"}</p>
             <IdCardIcon className="mt-6 h-9 w-9 text-[var(--sky)]" />
-            <h2 className="font-display mt-3 text-3xl">{result.recommendedDocument.name}</h2>
+            <h2 className="font-display mt-3 text-3xl">{displayedDocument.name}</h2>
             <dl className="mt-6 space-y-4 border-t border-white/20 pt-5 text-sm">
               <div className="flex justify-between gap-4"><dt className="text-white/60">Encoded fees</dt><dd className="font-bold">{formatCost(result.estimatedCostCents)}</dd></div>
-              <div className="flex justify-between gap-4"><dt className="text-white/60">Issuing authority</dt><dd className="text-right font-bold">{result.issuingAgency?.shortName ?? "See source"}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-white/60">Issuing authority</dt><dd className="text-right font-bold">{displayedAgency?.shortName ?? "See source"}</dd></div>
             </dl>
           </div>
           <div className="rounded-2xl border border-[var(--line)] bg-white p-5">
@@ -118,7 +122,7 @@ export default function ResultsPage() {
           <ul className="mt-4 space-y-4">
             {otherRoutes.map((route) => (
               <li key={route.ruleId} className="rounded-2xl bg-[var(--canvas)] p-4">
-                <p className="font-bold">{route.recommendedDocument.name}</p>
+                <p className="font-bold">{(route.matchedDocument ?? route.recommendedDocument).name}</p>
                 <p className="mt-1 text-sm text-[var(--muted)]">{route.rankReasons.join(" · ")}</p>
               </li>
             ))}

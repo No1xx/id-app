@@ -20,4 +20,4 @@ After package approval, compare the migration row-for-row with the package. Inse
 
 Texas currently passes this review only as a research scaffold: its rule-bearing arrays are empty and its sole scenario expects `unsupported`.
 
-Indiana currently passes as an unpublished research draft: official SOS pages are inventoried, the rule is not published, and the public scenario expects `unsupported`.
+Indiana currently passes as an unpublished review draft: official SOS pages are inventoried, matching SQL rows exist but are unpublished and inactive, and the public scenario expects `unsupported`.

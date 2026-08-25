@@ -1,7 +1,7 @@
 # Indiana coverage completeness
 
 Report date: 2026-08-25  
-Coverage status: `research`  
+Coverage status: `review`  
 Public state: inactive and hidden  
 Published Indiana voting rules: 0
 
@@ -11,9 +11,10 @@ Published Indiana voting rules: 0
 | --- | --- | --- |
 | Official SOS pages inventoried | 2 | Photo ID Law; Obtaining a Photo ID |
 | Production-eligible facts | 0 | Independent review has not occurred |
-| Unpublished package records | Draft agencies, documents, sources, one unpublished rule, $0 fee | TypeScript only; no SQL rule rows |
+| Unpublished package records | Draft agencies, documents, sources, one unpublished rule, $0 fee | TypeScript package and matching unpublished SQL |
 | Encoded supporting documents | 0 | BMV application list is not treated as complete |
 | Public scenario | 1 unsupported case | Confirms safe unavailable behavior |
+| Draft result scenarios | 7 | No documents; each accepted ID; unsure passport; expired license |
 
 ## Unresolved
 

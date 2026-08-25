@@ -71,6 +71,7 @@ export interface PackagePurposeRule {
   priority: number;
   expiredAcceptance: ExpiredAcceptance;
   expiredAfterDate: string | null;
+  obtainGuidance: string | null;
   isDemo: boolean;
   isPublished: boolean;
   verification: PackageRuleVerification | null;

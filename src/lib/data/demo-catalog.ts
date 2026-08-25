@@ -38,6 +38,7 @@ export const demoCatalog: Catalog = {
     priority: 1,
     expiredAcceptance: "none",
     expiredAfterDate: null,
+    obtainGuidance: null,
     isDemo: true,
     isPublished: true,
   }],

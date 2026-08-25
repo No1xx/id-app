@@ -79,6 +79,7 @@ export interface PurposeRule {
   priority: number;
   expiredAcceptance: ExpiredAcceptance;
   expiredAfterDate: string | null;
+  obtainGuidance: string | null;
   isDemo: boolean;
   isPublished: boolean;
 }
@@ -113,6 +114,7 @@ export interface CandidateRoute {
   ruleId: string;
   confidence: RouteConfidence;
   alreadyQualified: boolean;
+  matchedDocument: IdentityDocument | null;
   recommendedDocument: IdentityDocument;
   possessedRequirements: EvaluatedRequirement[];
   missingRequirements: EvaluatedRequirement[];

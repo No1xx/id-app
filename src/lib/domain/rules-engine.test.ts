@@ -13,6 +13,8 @@ describe("evaluateIdPath", () => {
   it("detects an already accepted identity document", () => {
     const result = evaluateIdPath(demoCatalog, { ...baseInput, possessedIdentityDocumentIds: ["passport"] });
     expect(result.alreadyQualified).toBe(true);
+    expect(result.matchedDocument?.id).toBe("passport");
+    expect(result.recommendedDocument.id).toBe("state-id");
     expect(result.missingRequirements).toEqual([]);
     expect(result.steps.at(-1)?.status).toBe("ready");
   });
@@ -81,8 +83,8 @@ describe("document selection", () => {
       { id: "employment-id", name: "Employment identification card", description: "A purpose-specific sample card.", agencyId: null, jurisdictionId: "us-demo", expirationRequired: true },
     );
     catalog.purposeRules.push(
-      { id: "other-voting-rule", jurisdictionId: "us-other", purposeId: "voting", acceptedDocumentIds: ["other-state-id", "passport"], recommendedDocumentId: "other-state-id", sourceId: "demo-voting-source", priority: 1, expiredAcceptance: "none", expiredAfterDate: null, isDemo: true, isPublished: true },
-      { id: "demo-employment-rule", jurisdictionId: "us-demo", purposeId: "employment", acceptedDocumentIds: ["employment-id"], recommendedDocumentId: "employment-id", sourceId: "demo-voting-source", priority: 1, expiredAcceptance: "none", expiredAfterDate: null, isDemo: true, isPublished: true },
+      { id: "other-voting-rule", jurisdictionId: "us-other", purposeId: "voting", acceptedDocumentIds: ["other-state-id", "passport"], recommendedDocumentId: "other-state-id", sourceId: "demo-voting-source", priority: 1, expiredAcceptance: "none", expiredAfterDate: null, obtainGuidance: null, isDemo: true, isPublished: true },
+      { id: "demo-employment-rule", jurisdictionId: "us-demo", purposeId: "employment", acceptedDocumentIds: ["employment-id"], recommendedDocumentId: "employment-id", sourceId: "demo-voting-source", priority: 1, expiredAcceptance: "none", expiredAfterDate: null, obtainGuidance: null, isDemo: true, isPublished: true },
     );
 
     const documentIds = getAvailableIdentityDocuments(catalog, "us-demo", "voting").map((document) => document.id);
@@ -156,12 +158,20 @@ describe("document status and ranked routes", () => {
       priority: 50,
       expiredAcceptance: "none",
       expiredAfterDate: null,
+      obtainGuidance: null,
       isDemo: true,
       isPublished: true,
     });
     const result = evaluateIdPath(catalog, { ...baseInput, possessedIdentityDocumentIds: ["passport"] });
     expect(result.ruleId).toBe("demo-voting-rule");
     expect(result.routes.map((route) => route.ruleId)).toEqual(["demo-voting-rule", "demo-mail-rule"]);
+  });
+
+  it("uses sourced obtain guidance on the obtain path", () => {
+    const catalog = structuredClone(demoCatalog);
+    catalog.purposeRules[0].obtainGuidance = "Ask the sample agency in person.";
+    const result = evaluateIdPath(catalog, baseInput);
+    expect(result.steps.at(-1)?.detail).toContain("Ask the sample agency in person.");
   });
 
   it("uses encoded dependencies when requirement groups are absent", () => {

@@ -12,11 +12,11 @@ const baseInput = {
   possessedSupportingDocumentIds: [] as string[],
 };
 
-describe("Indiana research package", () => {
+describe("Indiana review package", () => {
   it("stays unpublished and inactive", () => {
     expect(indianaJurisdictionPackage.jurisdiction).toMatchObject({
       slug: "us-in",
-      coverageStatus: "research",
+      coverageStatus: "review",
       isActive: false,
       isDemo: false,
     });
@@ -38,7 +38,7 @@ describe("Indiana research package", () => {
       level: "state",
       code: "IN",
       name: "Indiana",
-      coverageStatus: "research",
+      coverageStatus: "review",
       isDemo: false,
     });
     expect(getRuleAvailability(catalog, "us-in", "voting")).toBe("unavailable");
@@ -50,6 +50,8 @@ describe("Indiana unpublished draft engine", () => {
     const input = { ...baseInput, possessedIdentityDocumentIds: ["passport"] };
     const result = evaluateIdPath(draftCatalog, input);
     expect(result.confidence).toBe("matches_answers");
+    expect(result.matchedDocument?.id).toBe("passport");
+    expect(result.recommendedDocument.id).toBe("us-in-photo-id");
     expect(result.source.id).toBe("us-in-sos-photo-id-law");
     expect(shouldCollectSupportingDocuments(draftCatalog, input)).toBe(false);
   });
@@ -62,6 +64,7 @@ describe("Indiana unpublished draft engine", () => {
     });
     expect(result.confidence).toBe("needs_confirmation");
     expect(result.alreadyQualified).toBe(false);
+    expect(result.matchedDocument?.id).toBe("us-in-driver-license");
   });
 
   it("treats a military or tribal ID as a match even when marked expired because the SOS page says expiration may be omitted", () => {
@@ -76,9 +79,11 @@ describe("Indiana unpublished draft engine", () => {
   it("recommends the free Indiana photo ID card when no accepted ID is selected, without inventing BMV paperwork", () => {
     const result = evaluateIdPath(draftCatalog, baseInput);
     expect(result.confidence).toBe("obtain_path");
+    expect(result.matchedDocument).toBeNull();
     expect(result.recommendedDocument.id).toBe("us-in-photo-id");
     expect(result.estimatedCostCents).toBe(0);
     expect(result.missingRequirements).toEqual([]);
+    expect(result.steps.at(-1)?.detail).toContain("Go to any Indiana BMV license branch");
     expect(shouldCollectSupportingDocuments(draftCatalog, baseInput)).toBe(false);
   });
 });

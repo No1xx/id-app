@@ -76,23 +76,19 @@ function identityStatus(input: RuleInput, documentId: string): IdentityDocumentS
   return input.identityDocumentStatuses?.[documentId] ?? "current";
 }
 
-function acceptedDocumentConfidence(catalog: Catalog, rule: PurposeRule, input: RuleInput): RouteConfidence | null {
-  let needsConfirmation = false;
+function acceptedDocumentMatch(catalog: Catalog, rule: PurposeRule, input: RuleInput): { confidence: Exclude<RouteConfidence, "obtain_path">; documentId: string } | null {
+  let confirmationId: string | null = null;
   for (const documentId of rule.acceptedDocumentIds) {
     if (!input.possessedIdentityDocumentIds.includes(documentId)) continue;
     const document = catalog.identityDocuments.find((item) => item.id === documentId);
     const status = identityStatus(input, documentId);
-    if (status === "current") return "matches_answers";
-    if (status === "expired" && document && !document.expirationRequired) return "matches_answers";
-    if (status === "unsure") {
-      needsConfirmation = true;
-      continue;
-    }
-    if (status === "expired" && rule.expiredAcceptance === "after_stated_date") {
-      needsConfirmation = true;
+    if (status === "current") return { confidence: "matches_answers", documentId };
+    if (status === "expired" && document && !document.expirationRequired) return { confidence: "matches_answers", documentId };
+    if (status === "unsure" || (status === "expired" && rule.expiredAcceptance === "after_stated_date")) {
+      confirmationId ??= documentId;
     }
   }
-  return needsConfirmation ? "needs_confirmation" : null;
+  return confirmationId ? { confidence: "needs_confirmation", documentId: confirmationId } : null;
 }
 
 function dependencyLabel(catalog: Catalog, kind: Requirement["kind"], documentId: string): string {
@@ -157,7 +153,7 @@ function orderByDependencies(missing: EvaluatedRequirement[], dependencies: Docu
   return ordered;
 }
 
-function buildSteps(confidence: RouteConfidence, recommendedDocument: IdentityDocument, issuingAgency: CandidateRoute["issuingAgency"], missingRequirements: EvaluatedRequirement[]): PathStep[] {
+function buildSteps(confidence: RouteConfidence, recommendedDocument: IdentityDocument, issuingAgency: CandidateRoute["issuingAgency"], missingRequirements: EvaluatedRequirement[], obtainGuidance: string | null): PathStep[] {
   if (confidence === "matches_answers") {
     return [
       { id: "matched", label: "Your answers match a document listed by this source", detail: "This is not a determination that the document will be accepted. Confirm photo, name, and expiration details with the official source.", status: "complete" },
@@ -170,10 +166,11 @@ function buildSteps(confidence: RouteConfidence, recommendedDocument: IdentityDo
       { id: "confirm-source", label: "Check the official source before you act", detail: "Do not treat this screen as confirmation. Use the linked authority for the current rule.", status: "ready" },
     ];
   }
+  const agencyLine = issuingAgency ? `Follow the application instructions from ${issuingAgency.shortName}.` : "Follow the issuing authority’s application instructions.";
   const applyStep: PathStep = {
     id: `apply-${recommendedDocument.id}`,
     label: `Apply for ${recommendedDocument.name}`,
-    detail: issuingAgency ? `Follow the application instructions from ${issuingAgency.shortName}, then confirm them on the official source.` : "Follow the issuing authority’s application instructions, then confirm them on the official source.",
+    detail: `${obtainGuidance?.trim() || agencyLine} Confirm every step on the official source.`,
     status: missingRequirements.length === 0 ? "ready" : "next",
   };
   return [
@@ -193,13 +190,14 @@ function evaluateRule(catalog: Catalog, rule: PurposeRule, input: RuleInput): Ca
   const applicableJurisdiction = catalog.jurisdictions.find((item) => item.id === rule.jurisdictionId);
   if (!recommendedDocument || !source || !applicableJurisdiction) return null;
 
-  const acceptedConfidence = acceptedDocumentConfidence(catalog, rule, input);
-  const confidence: RouteConfidence = acceptedConfidence ?? "obtain_path";
+  const acceptedMatch = acceptedDocumentMatch(catalog, rule, input);
+  const confidence: RouteConfidence = acceptedMatch?.confidence ?? "obtain_path";
+  const matchedDocument = acceptedMatch ? catalog.identityDocuments.find((document) => document.id === acceptedMatch.documentId) ?? null : null;
   const groups = catalog.requirementGroups.filter((group) => group.targetDocumentId === recommendedDocument.id).sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
   const evaluatedGroups = groups.map((group) => ({ group, requirements: evaluateGroup(group, input) }));
   const evaluatedRequirements = evaluatedGroups.flatMap((item) => item.requirements);
-  const groupMissing = acceptedConfidence ? [] : evaluatedGroups.flatMap(({ group, requirements }) => requiredMissing(group, requirements));
-  const dependencyMissing = acceptedConfidence || groups.length ? [] : requirementsFromDependencies(catalog, recommendedDocument.id, input);
+  const groupMissing = acceptedMatch ? [] : evaluatedGroups.flatMap(({ group, requirements }) => requiredMissing(group, requirements));
+  const dependencyMissing = acceptedMatch || groups.length ? [] : requirementsFromDependencies(catalog, recommendedDocument.id, input);
   const missingRequirements = orderByDependencies(
     mergeMissingRequirements(groupMissing, dependencyMissing),
     catalog.dependencies ?? [],
@@ -226,10 +224,11 @@ function evaluateRule(catalog: Catalog, rule: PurposeRule, input: RuleInput): Ca
     ruleId: rule.id,
     confidence,
     alreadyQualified: confidence === "matches_answers",
+    matchedDocument,
     recommendedDocument,
     possessedRequirements,
     missingRequirements,
-    steps: buildSteps(confidence, recommendedDocument, issuingAgency, missingRequirements),
+    steps: buildSteps(confidence, recommendedDocument, issuingAgency, missingRequirements, rule.obtainGuidance),
     estimatedCostCents,
     source,
     issuingAgency,
