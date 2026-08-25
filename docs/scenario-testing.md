@@ -34,6 +34,8 @@ The shared test passes result fixtures through `evaluateIdPath`. An `unsupported
 
 The Texas scaffold starts with one `unsupported` scenario. It must not be changed to `result` until reviewed source and rule data have passed package validation and publication review.
 
+Indiana public fixtures are `result` cases for the published SOS subset.
+
 ## Minimum cases for a real pilot
 
 Add at least:

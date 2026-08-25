@@ -20,4 +20,4 @@ After package approval, compare the migration row-for-row with the package. Inse
 
 Texas currently passes this review only as a research scaffold: its rule-bearing arrays are empty and its sole scenario expects `unsupported`.
 
-Indiana currently passes as an unpublished review draft: official SOS pages are inventoried, matching SQL rows exist but are unpublished and inactive, and the public scenario expects `unsupported`.
+Indiana currently passes as published coverage for the encoded SOS subset: official sources are verified through 2026-11-02, the public scenarios expect results, and BMV application lists, exemptions, and provisional-ballot follow-up remain unencoded.

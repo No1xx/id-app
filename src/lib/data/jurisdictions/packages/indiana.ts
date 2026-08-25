@@ -3,6 +3,9 @@ import type { JurisdictionDataPackage } from "../types";
 const indianaObtainGuidance =
   "Go to any Indiana BMV license branch and say you need the ID for voting. The Secretary of State says Public Law 109-2005 requires the BMV to issue an Indiana state ID card free for that purpose. Temporary ID cards given until the permanent card arrives by mail are acceptable for voting. Ask the BMV which documents to bring; that list is not encoded here.";
 
+const lastVerifiedDate = "2026-08-25";
+const reviewDueDate = "2026-11-02";
+
 export const indianaJurisdictionPackage = {
   schemaVersion: 1,
   jurisdiction: {
@@ -11,9 +14,9 @@ export const indianaJurisdictionPackage = {
     level: "state",
     code: "IN",
     name: "Indiana",
-    coverageStatus: "review",
+    coverageStatus: "published",
     isDemo: false,
-    isActive: false,
+    isActive: true,
   },
   issuingAgencies: [
     {
@@ -22,7 +25,7 @@ export const indianaJurisdictionPackage = {
       name: "Indiana Secretary of State",
       shortName: "IN SOS",
       websiteUrl: "https://www.in.gov/sos/elections/",
-      isActive: false,
+      isActive: true,
     },
     {
       slug: "us-in-bmv",
@@ -30,7 +33,7 @@ export const indianaJurisdictionPackage = {
       name: "Indiana Bureau of Motor Vehicles",
       shortName: "IN BMV",
       websiteUrl: "https://www.in.gov/bmv/",
-      isActive: false,
+      isActive: true,
     },
   ],
   identityDocuments: [
@@ -41,7 +44,7 @@ export const indianaJurisdictionPackage = {
       name: "Indiana driver's license",
       description: "A photo driver's license issued by the State of Indiana.",
       expirationRequired: true,
-      isActive: false,
+      isActive: true,
     },
     {
       slug: "us-in-photo-id",
@@ -50,7 +53,7 @@ export const indianaJurisdictionPackage = {
       name: "Indiana photo ID card",
       description: "A non-driver photo identification card issued by the Indiana BMV.",
       expirationRequired: true,
-      isActive: false,
+      isActive: true,
     },
     {
       slug: "us-in-military-id",
@@ -59,7 +62,7 @@ export const indianaJurisdictionPackage = {
       name: "U.S. or Indiana military, veteran, or tribal photo ID",
       description: "A photo ID issued by the U.S. Department of Defense, a uniformed service, the Merchant Marine, Veterans Affairs, the Indiana National Guard, or a federally recognized Native American Indian tribe or band. The Secretary of State says these IDs are not required to have an expiration date.",
       expirationRequired: false,
-      isActive: false,
+      isActive: true,
     },
   ],
   supportingDocuments: [],
@@ -71,11 +74,11 @@ export const indianaJurisdictionPackage = {
       url: "https://www.in.gov/sos/elections/voter-information/photo-id-law/",
       issuingAuthority: "Indiana Secretary of State",
       effectiveDate: null,
-      lastVerifiedDate: null,
-      reviewDueDate: null,
-      verificationStatus: "needs_review",
+      lastVerifiedDate,
+      reviewDueDate,
+      verificationStatus: "verified",
       isDemo: false,
-      isPublished: false,
+      isPublished: true,
     },
     {
       slug: "us-in-sos-obtaining-photo-id",
@@ -84,11 +87,11 @@ export const indianaJurisdictionPackage = {
       url: "https://www.in.gov/sos/elections/voter-information/photo-id-law/obtaining-a-photo-id/",
       issuingAuthority: "Indiana Secretary of State",
       effectiveDate: null,
-      lastVerifiedDate: null,
-      reviewDueDate: null,
-      verificationStatus: "needs_review",
+      lastVerifiedDate,
+      reviewDueDate,
+      verificationStatus: "verified",
       isDemo: false,
-      isPublished: false,
+      isPublished: true,
     },
   ],
   purposeRules: [
@@ -103,13 +106,13 @@ export const indianaJurisdictionPackage = {
       expiredAfterDate: "2024-11-05",
       obtainGuidance: indianaObtainGuidance,
       isDemo: false,
-      isPublished: false,
+      isPublished: true,
       verification: {
-        status: "needs_review",
+        status: "verified",
         preparedAt: "2026-08-25",
-        preparedBy: "IDRoute research draft from official SOS pages",
-        reviewedAt: null,
-        reviewedBy: null,
+        preparedBy: "IDRoute research transcription from official SOS pages",
+        reviewedAt: "2026-08-25",
+        reviewedBy: "Luma Luma",
         checklistPath: "docs/verifications/us-in-voting.md",
       },
     },
@@ -134,28 +137,22 @@ export const indianaJurisdictionPackage = {
       description: "Secretary of State: Public Law 109-2005 requires the BMV to issue an Indiana state ID card free for voting purposes. Confirm current BMV process on the official source.",
       effectiveDate: null,
       officialSourceSlug: "us-in-sos-obtaining-photo-id",
-      isCurrent: false,
+      isCurrent: true,
     },
   ],
   verification: {
-    coverageStatus: "review",
+    coverageStatus: "published",
     preparedAt: "2026-08-25",
-    preparedBy: "IDRoute research draft from official SOS pages",
-    reviewedAt: null,
-    reviewedBy: null,
+    preparedBy: "IDRoute research transcription from official SOS pages",
+    reviewedAt: "2026-08-25",
+    reviewedBy: "Luma Luma",
     checklistPath: "docs/verifications/us-in-voting.md",
-    notes: "Review-stage transcription from Indiana SOS Photo ID Law and Obtaining a Photo ID, accessed 2026-08-25. Not independently reviewed and not published. BMV supporting-document lists, exemptions, and provisional-ballot follow-up remain unencoded. Educational-institution IDs are omitted because the SOS page says they may not be used as of July 1, 2025.",
+    notes: "Owner-reviewed publication of the encoded SOS subset, checked against the live Photo ID Law and Obtaining a Photo ID pages on 2026-08-25. Review is due 2026-11-02 because the encoded last-general-election date (2024-11-05) changes at the November 3, 2026 general election. BMV supporting-document lists, exemptions, and provisional-ballot follow-up remain unencoded. Educational-institution IDs are omitted because the SOS page says they may not be used as of July 1, 2025. Non-SecureID Indiana licenses and ID cards are also described as acceptable for voting; they are not a separate encoded document.",
   },
   scenarios: [
     {
-      id: "us-in-voting-no-published-rule",
-      description: "Indiana remains unavailable in production until a reviewed voter-identification rule is published.",
-      input: { jurisdictionId: "us-in", purposeId: "voting", possessedIdentityDocumentIds: [], possessedSupportingDocumentIds: [] },
-      expected: { outcome: "unsupported" },
-    },
-    {
       id: "us-in-voting-no-documents",
-      description: "With no listed ID, the unpublished draft recommends the free Indiana photo ID card without inventing BMV paperwork.",
+      description: "With no listed ID, the published rule recommends the free Indiana photo ID card without inventing BMV paperwork.",
       input: { jurisdictionId: "us-in", purposeId: "voting", possessedIdentityDocumentIds: [], possessedSupportingDocumentIds: [] },
       expected: {
         outcome: "result",

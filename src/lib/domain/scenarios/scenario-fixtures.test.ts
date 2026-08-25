@@ -2,14 +2,16 @@ import { describe, expect, it } from "vitest";
 import { demoCatalog } from "../../data/demo-catalog";
 import { unpublishedPackageToCatalog } from "../../data/jurisdictions/package-to-catalog";
 import { indianaJurisdictionPackage } from "../../data/jurisdictions/packages/indiana";
+import { filterPublicReferenceData, selectCatalogAudience } from "../catalog-validation";
 import { evaluateIdPath, getRuleAvailability } from "../rules-engine";
 import { demoStateScenarios } from "./fixtures/us-demo";
 import { indianaScenarios } from "./fixtures/us-in";
 import { texasScenarios } from "./fixtures/us-tx";
 
-const unpublishedPublicScenarios = [...texasScenarios, ...indianaScenarios].filter((scenario) => scenario.expected.outcome === "unsupported");
-const indianaDraftResultScenarios = indianaScenarios.filter((scenario) => scenario.expected.outcome === "result");
-const indianaDraftCatalog = unpublishedPackageToCatalog(indianaJurisdictionPackage);
+const unpublishedPublicScenarios = texasScenarios.filter((scenario) => scenario.expected.outcome === "unsupported");
+const indianaPublicCatalog = selectCatalogAudience(
+  filterPublicReferenceData(unpublishedPackageToCatalog(indianaJurisdictionPackage), "2026-08-25"),
+);
 
 describe("jurisdiction scenario fixtures", () => {
   it.each(demoStateScenarios)("$id", (scenario) => {
@@ -36,19 +38,19 @@ describe("unpublished jurisdiction public scenarios", () => {
       id: scenario.input.jurisdictionId,
       parentId: "us",
       level: "state",
-      code: scenario.input.jurisdictionId === "us-in" ? "IN" : "TX",
-      name: scenario.input.jurisdictionId === "us-in" ? "Indiana" : "Texas",
-      coverageStatus: scenario.input.jurisdictionId === "us-in" ? "review" : "research",
+      code: "TX",
+      name: "Texas",
+      coverageStatus: "research",
       isDemo: false,
     });
     expect(getRuleAvailability(catalog, scenario.input.jurisdictionId, scenario.input.purposeId)).toBe("unavailable");
   });
 });
 
-describe("Indiana unpublished draft result scenarios", () => {
-  it.each(indianaDraftResultScenarios)("$id", (scenario) => {
-    if (scenario.expected.outcome !== "result") throw new Error("Draft Indiana scenarios in this suite must produce a result.");
-    const result = evaluateIdPath(indianaDraftCatalog, scenario.input);
+describe("Indiana published result scenarios", () => {
+  it.each(indianaScenarios)("$id", (scenario) => {
+    if (scenario.expected.outcome !== "result") throw new Error("Published Indiana scenarios must produce a result.");
+    const result = evaluateIdPath(indianaPublicCatalog, scenario.input);
     const { outcome, confidence, matchedDocumentId, ...expected } = scenario.expected;
     expect(outcome).toBe("result");
     expect({

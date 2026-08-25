@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { filterPublicReferenceData, selectCatalogAudience } from "../../domain/catalog-validation";
 import { evaluateIdPath, getRuleAvailability, shouldCollectSupportingDocuments } from "../../domain/rules-engine";
 import { demoCatalog } from "../demo-catalog";
 import { unpublishedPackageToCatalog } from "./package-to-catalog";
 import { indianaJurisdictionPackage } from "./packages/indiana";
 
-const draftCatalog = unpublishedPackageToCatalog(indianaJurisdictionPackage);
+const indianaCatalog = unpublishedPackageToCatalog(indianaJurisdictionPackage);
+const publicIndianaCatalog = selectCatalogAudience(filterPublicReferenceData(indianaCatalog, "2026-08-25"));
 const baseInput = {
   jurisdictionId: "us-in",
   purposeId: "voting",
@@ -12,16 +14,17 @@ const baseInput = {
   possessedSupportingDocumentIds: [] as string[],
 };
 
-describe("Indiana review package", () => {
-  it("stays unpublished and inactive", () => {
+describe("Indiana published package", () => {
+  it("is active, published, and owner-reviewed", () => {
     expect(indianaJurisdictionPackage.jurisdiction).toMatchObject({
       slug: "us-in",
-      coverageStatus: "review",
-      isActive: false,
+      coverageStatus: "published",
+      isActive: true,
       isDemo: false,
     });
-    expect(indianaJurisdictionPackage.purposeRules.every((rule) => !rule.isPublished && rule.verification?.reviewedBy == null)).toBe(true);
-    expect(indianaJurisdictionPackage.officialSources.every((source) => !source.isPublished && source.verificationStatus === "needs_review")).toBe(true);
+    expect(indianaJurisdictionPackage.purposeRules.every((rule) => rule.isPublished && rule.verification?.reviewedBy === "Luma Luma")).toBe(true);
+    expect(indianaJurisdictionPackage.officialSources.every((source) => source.isPublished && source.verificationStatus === "verified")).toBe(true);
+    expect(indianaJurisdictionPackage.fees.every((fee) => fee.isCurrent)).toBe(true);
   });
 
   it("does not invent BMV supporting-document requirements", () => {
@@ -30,34 +33,40 @@ describe("Indiana review package", () => {
     expect(indianaJurisdictionPackage.supportingDocuments).toEqual([]);
   });
 
-  it("remains unavailable in the public catalog until a rule is published", () => {
-    const catalog = structuredClone(demoCatalog);
-    catalog.jurisdictions.push({
-      id: "us-in",
-      parentId: "us",
-      level: "state",
-      code: "IN",
-      name: "Indiana",
-      coverageStatus: "review",
-      isDemo: false,
-    });
-    expect(getRuleAvailability(catalog, "us-in", "voting")).toBe("unavailable");
+  it("is available in the public catalog after publication", () => {
+    expect(getRuleAvailability(publicIndianaCatalog, "us-in", "voting")).toBe("available");
+    expect(publicIndianaCatalog.purposeRules.map((rule) => rule.id)).toEqual(["us-in-voting-photo-id-rule"]);
+    expect(publicIndianaCatalog.purposeRules.some((rule) => rule.isDemo)).toBe(false);
+  });
+
+  it("replaces Demo State when merged into a live catalog", () => {
+    const merged = structuredClone(demoCatalog);
+    merged.jurisdictions.push(...indianaCatalog.jurisdictions.filter((jurisdiction) => jurisdiction.id !== "us"));
+    merged.agencies.push(...indianaCatalog.agencies);
+    merged.identityDocuments.push(...indianaCatalog.identityDocuments.filter((document) => document.id !== "passport"));
+    merged.sources.push(...indianaCatalog.sources);
+    merged.purposeRules.push(...indianaCatalog.purposeRules);
+    merged.fees.push(...indianaCatalog.fees);
+    const selected = selectCatalogAudience(filterPublicReferenceData(merged, "2026-08-25"));
+    expect(selected.jurisdictions.map((jurisdiction) => jurisdiction.id)).toEqual(["us", "us-in"]);
+    expect(selected.purposeRules.map((rule) => rule.id)).toEqual(["us-in-voting-photo-id-rule"]);
+    expect(selected.jurisdictions.map((jurisdiction) => jurisdiction.id)).not.toContain("us-demo");
   });
 });
 
-describe("Indiana unpublished draft engine", () => {
+describe("Indiana published engine", () => {
   it("matches a current passport against the SOS-listed documents without collecting supporting documents", () => {
     const input = { ...baseInput, possessedIdentityDocumentIds: ["passport"] };
-    const result = evaluateIdPath(draftCatalog, input);
+    const result = evaluateIdPath(publicIndianaCatalog, input);
     expect(result.confidence).toBe("matches_answers");
     expect(result.matchedDocument?.id).toBe("passport");
     expect(result.recommendedDocument.id).toBe("us-in-photo-id");
     expect(result.source.id).toBe("us-in-sos-photo-id-law");
-    expect(shouldCollectSupportingDocuments(draftCatalog, input)).toBe(false);
+    expect(shouldCollectSupportingDocuments(publicIndianaCatalog, input)).toBe(false);
   });
 
   it("asks for official confirmation when an Indiana license is expired after the last general election date", () => {
-    const result = evaluateIdPath(draftCatalog, {
+    const result = evaluateIdPath(publicIndianaCatalog, {
       ...baseInput,
       possessedIdentityDocumentIds: ["us-in-driver-license"],
       identityDocumentStatuses: { "us-in-driver-license": "expired" },
@@ -68,7 +77,7 @@ describe("Indiana unpublished draft engine", () => {
   });
 
   it("treats a military or tribal ID as a match even when marked expired because the SOS page says expiration may be omitted", () => {
-    const result = evaluateIdPath(draftCatalog, {
+    const result = evaluateIdPath(publicIndianaCatalog, {
       ...baseInput,
       possessedIdentityDocumentIds: ["us-in-military-id"],
       identityDocumentStatuses: { "us-in-military-id": "expired" },
@@ -77,13 +86,13 @@ describe("Indiana unpublished draft engine", () => {
   });
 
   it("recommends the free Indiana photo ID card when no accepted ID is selected, without inventing BMV paperwork", () => {
-    const result = evaluateIdPath(draftCatalog, baseInput);
+    const result = evaluateIdPath(publicIndianaCatalog, baseInput);
     expect(result.confidence).toBe("obtain_path");
     expect(result.matchedDocument).toBeNull();
     expect(result.recommendedDocument.id).toBe("us-in-photo-id");
     expect(result.estimatedCostCents).toBe(0);
     expect(result.missingRequirements).toEqual([]);
     expect(result.steps.at(-1)?.detail).toContain("Go to any Indiana BMV license branch");
-    expect(shouldCollectSupportingDocuments(draftCatalog, baseInput)).toBe(false);
+    expect(shouldCollectSupportingDocuments(publicIndianaCatalog, baseInput)).toBe(false);
   });
 });

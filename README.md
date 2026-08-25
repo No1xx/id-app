@@ -54,4 +54,4 @@ npm run build
 - [Indiana publication readiness](docs/indiana/publication-readiness.md)
 - [Texas source inventory](docs/texas/source-inventory.md)
 
-Indiana and Texas are inactive scaffolds. Indiana is in `review` with an unpublished SOS transcription in TypeScript and SQL; it is not independently reviewed and is not production data. Texas remains empty `research`. Production rules cannot be published unless their official source is published, verified, non-demo, and within its review window.
+Indiana and Texas are not mixed with Demo State in production. Indiana is published, owner-reviewed voting coverage from official SOS pages; remaining gaps (BMV application lists, exemptions, provisional-ballot cure) stay unpublished. Texas remains empty `research`. Production rules cannot be published unless their official source is published, verified, non-demo, and within its review window.

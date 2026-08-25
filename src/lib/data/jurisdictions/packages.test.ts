@@ -41,11 +41,13 @@ describe("production jurisdiction packages", () => {
     expect(validateJurisdictionPackage(dataPackage, context)).toEqual([]);
   });
 
-  it("keeps Indiana inactive, unpublished, and without a public result", () => {
-    expect(indianaJurisdictionPackage.jurisdiction).toMatchObject({ slug: "us-in", coverageStatus: "review", isDemo: false, isActive: false });
-    expect(indianaJurisdictionPackage.scenarios.some((scenario) => scenario.expected.outcome === "unsupported")).toBe(true);
-    expect(indianaJurisdictionPackage.purposeRules.every((rule) => rule.isPublished === false && rule.verification?.reviewedBy == null)).toBe(true);
-    expect(indianaJurisdictionPackage.fees.every((fee) => fee.isCurrent === false)).toBe(true);
+  it("publishes Indiana as owner-reviewed production coverage without inventing BMV paperwork", () => {
+    expect(indianaJurisdictionPackage.jurisdiction).toMatchObject({ slug: "us-in", coverageStatus: "published", isDemo: false, isActive: true });
+    expect(indianaJurisdictionPackage.scenarios.every((scenario) => scenario.expected.outcome === "result")).toBe(true);
+    expect(indianaJurisdictionPackage.purposeRules.every((rule) => rule.isPublished && rule.verification?.status === "verified" && rule.verification.reviewedBy === "Luma Luma")).toBe(true);
+    expect(indianaJurisdictionPackage.officialSources.every((source) => source.isPublished && source.verificationStatus === "verified")).toBe(true);
+    expect(indianaJurisdictionPackage.fees.every((fee) => fee.isCurrent)).toBe(true);
+    expect(indianaJurisdictionPackage.requirementGroups).toEqual([]);
     expect(indianaJurisdictionPackage.purposeRules[0].obtainGuidance).toContain("Public Law 109-2005");
   });
 
