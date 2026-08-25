@@ -47,6 +47,9 @@ When production coverage is activated, the catalog suppresses Demo State even if
 
 The validator rejects missing source references, duplicate slugs, invalid jurisdictions, production rules backed by demo sources, missing rule verification, incomplete requirement groups, invalid accepted-document relationships, and scenarios without expected results.
 
+Texas remains an empty research scaffold. Indiana contains an unpublished SOS transcription and must stay inactive until independent review.
+
+
 ## 4. Create draft migration data
 
 Create a migration with `supabase migration new pilot_<jurisdiction>_<purpose>`. Enter records in dependency order:

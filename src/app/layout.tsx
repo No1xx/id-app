@@ -3,11 +3,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "ID App — Find your recommended ID path",
-    template: "%s — ID App",
+    default: "IDRoute — A clear path to the ID you need",
+    template: "%s — IDRoute",
   },
   description:
-    "A guided, nonpartisan tool for understanding identification requirements and the steps to get an ID.",
+    "Independent navigation software that turns official identification rules into a step-by-step route. Not a government agency.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -12,12 +12,12 @@ function syntheticProductionCatalog(): Catalog {
   );
   catalog.purposes.push({ id: "employment", name: "Synthetic employment", description: "Non-voting production integration fixture." });
   catalog.identityDocuments.push(
-    { id: "synthetic-a-id", name: "Synthetic State A ID", description: "Non-voting synthetic ID.", agencyId: null, jurisdictionId: "us-synthetic-a" },
-    { id: "synthetic-b-id", name: "Synthetic State B ID", description: "Non-voting synthetic ID.", agencyId: null, jurisdictionId: "us-synthetic-b" },
-    { id: "synthetic-national-id", name: "Synthetic national ID", description: "Non-voting synthetic national ID.", agencyId: null, jurisdictionId: "us" },
+    { id: "synthetic-a-id", name: "Synthetic State A ID", description: "Non-voting synthetic ID.", agencyId: null, jurisdictionId: "us-synthetic-a", expirationRequired: true },
+    { id: "synthetic-b-id", name: "Synthetic State B ID", description: "Non-voting synthetic ID.", agencyId: null, jurisdictionId: "us-synthetic-b", expirationRequired: true },
+    { id: "synthetic-national-id", name: "Synthetic national ID", description: "Non-voting synthetic national ID.", agencyId: null, jurisdictionId: "us", expirationRequired: true },
   );
   catalog.sources.push({ id: "synthetic-employment-source", title: "Synthetic employment source", url: "https://example.gov/synthetic-employment", issuingAuthority: "Synthetic Authority", effectiveDate: null, lastVerifiedDate: "2026-08-24", reviewDueDate: "2099-12-31", verificationStatus: "verified", isDemo: false, isPublished: true });
-  catalog.purposeRules.push({ id: "synthetic-a-employment-rule", jurisdictionId: "us-synthetic-a", purposeId: "employment", acceptedDocumentIds: ["synthetic-a-id", "synthetic-national-id", "synthetic-b-id"], recommendedDocumentId: "synthetic-a-id", sourceId: "synthetic-employment-source", priority: 1, isDemo: false, isPublished: true });
+  catalog.purposeRules.push({ id: "synthetic-a-employment-rule", jurisdictionId: "us-synthetic-a", purposeId: "employment", acceptedDocumentIds: ["synthetic-a-id", "synthetic-national-id", "synthetic-b-id"], recommendedDocumentId: "synthetic-a-id", sourceId: "synthetic-employment-source", priority: 1, expiredAcceptance: "none", expiredAfterDate: null, isDemo: false, isPublished: true });
   return catalog;
 }
 

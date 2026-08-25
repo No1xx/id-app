@@ -1,4 +1,20 @@
-import type { Catalog, EvaluatedRequirement, IdentityDocument, Jurisdiction, PurposeRule, Requirement, RequirementGroup, RuleInput, RuleResult, SupportingDocument } from "./types";
+import type {
+  CandidateRoute,
+  Catalog,
+  DocumentDependency,
+  EvaluatedRequirement,
+  IdentityDocument,
+  IdentityDocumentStatus,
+  Jurisdiction,
+  PathStep,
+  PurposeRule,
+  Requirement,
+  RequirementGroup,
+  RouteConfidence,
+  RuleInput,
+  RuleResult,
+  SupportingDocument,
+} from "./types";
 
 function getJurisdictionChain(catalog: Catalog, jurisdictionId: string): Jurisdiction[] {
   const byId = new Map(catalog.jurisdictions.map((item) => [item.id, item]));
@@ -56,13 +72,211 @@ function isDocumentInJurisdiction(document: IdentityDocument, jurisdictionIds: S
   return document.jurisdictionId === null || jurisdictionIds.has(document.jurisdictionId);
 }
 
-export function getAvailableIdentityDocuments(catalog: Catalog, jurisdictionId: string, purposeId: string): IdentityDocument[] {
-  const rule = getEffectivePurposeRule(catalog, jurisdictionId, purposeId);
-  if (!rule) return [];
+function identityStatus(input: RuleInput, documentId: string): IdentityDocumentStatus {
+  return input.identityDocumentStatuses?.[documentId] ?? "current";
+}
 
-  const relevantIds = new Set([...rule.acceptedDocumentIds, rule.recommendedDocumentId]);
+function acceptedDocumentConfidence(catalog: Catalog, rule: PurposeRule, input: RuleInput): RouteConfidence | null {
+  let needsConfirmation = false;
+  for (const documentId of rule.acceptedDocumentIds) {
+    if (!input.possessedIdentityDocumentIds.includes(documentId)) continue;
+    const document = catalog.identityDocuments.find((item) => item.id === documentId);
+    const status = identityStatus(input, documentId);
+    if (status === "current") return "matches_answers";
+    if (status === "expired" && document && !document.expirationRequired) return "matches_answers";
+    if (status === "unsure") {
+      needsConfirmation = true;
+      continue;
+    }
+    if (status === "expired" && rule.expiredAcceptance === "after_stated_date") {
+      needsConfirmation = true;
+    }
+  }
+  return needsConfirmation ? "needs_confirmation" : null;
+}
+
+function dependencyLabel(catalog: Catalog, kind: Requirement["kind"], documentId: string): string {
+  if (kind === "identity") return catalog.identityDocuments.find((item) => item.id === documentId)?.name ?? documentId;
+  return catalog.supportingDocuments.find((item) => item.id === documentId)?.name ?? documentId;
+}
+
+function requirementsFromDependencies(catalog: Catalog, targetDocumentId: string, input: RuleInput): EvaluatedRequirement[] {
+  return (catalog.dependencies ?? [])
+    .filter((dependency) => dependency.dependentKind === "identity" && dependency.dependentDocumentId === targetDocumentId)
+    .map((dependency, index) => {
+      const requirement: Requirement = {
+        id: `dep-${dependency.id}`,
+        kind: dependency.prerequisiteKind,
+        documentId: dependency.prerequisiteDocumentId,
+        label: dependencyLabel(catalog, dependency.prerequisiteKind, dependency.prerequisiteDocumentId),
+        optional: false,
+        sortOrder: 1000 + index,
+      };
+      return { ...requirement, possessed: isPossessed(requirement, input) };
+    });
+}
+
+function mergeMissingRequirements(primary: EvaluatedRequirement[], extra: EvaluatedRequirement[]): EvaluatedRequirement[] {
+  const seen = new Set(primary.map((item) => `${item.kind}:${item.documentId}`));
+  const merged = [...primary];
+  for (const item of extra) {
+    const key = `${item.kind}:${item.documentId}`;
+    if (seen.has(key) || item.possessed) continue;
+    seen.add(key);
+    merged.push(item);
+  }
+  return merged;
+}
+
+function orderByDependencies(missing: EvaluatedRequirement[], dependencies: DocumentDependency[], targetDocumentId: string): EvaluatedRequirement[] {
+  if (!missing.length || !dependencies.length) return missing;
+  const missingKeys = new Set(missing.map((item) => `${item.kind}:${item.documentId}`));
+  const predecessors = new Map(missing.map((item) => [`${item.kind}:${item.documentId}`, new Set<string>()]));
+  for (const dependency of dependencies) {
+    const dependentKey = `${dependency.dependentKind}:${dependency.dependentDocumentId}`;
+    const prerequisiteKey = `${dependency.prerequisiteKind}:${dependency.prerequisiteDocumentId}`;
+    if (dependentKey === `identity:${targetDocumentId}` && missingKeys.has(prerequisiteKey)) continue;
+    if (!missingKeys.has(dependentKey) || !missingKeys.has(prerequisiteKey)) continue;
+    predecessors.get(dependentKey)?.add(prerequisiteKey);
+  }
+
+  const remaining = new Set(missingKeys);
+  const ordered: EvaluatedRequirement[] = [];
+  while (remaining.size) {
+    const ready = missing.filter((item) => {
+      const key = `${item.kind}:${item.documentId}`;
+      if (!remaining.has(key)) return false;
+      return [...(predecessors.get(key) ?? [])].every((predecessor) => !remaining.has(predecessor));
+    });
+    const next = (ready.length ? ready : missing.filter((item) => remaining.has(`${item.kind}:${item.documentId}`)))
+      .sort(compareRequirements)[0];
+    if (!next) break;
+    ordered.push(next);
+    remaining.delete(`${next.kind}:${next.documentId}`);
+  }
+  return ordered;
+}
+
+function buildSteps(confidence: RouteConfidence, recommendedDocument: IdentityDocument, issuingAgency: CandidateRoute["issuingAgency"], missingRequirements: EvaluatedRequirement[]): PathStep[] {
+  if (confidence === "matches_answers") {
+    return [
+      { id: "matched", label: "Your answers match a document listed by this source", detail: "This is not a determination that the document will be accepted. Confirm photo, name, and expiration details with the official source.", status: "complete" },
+      { id: "confirm-source", label: "Confirm this with the official source", detail: "Review the linked authority before you rely on this for a government transaction.", status: "ready" },
+    ];
+  }
+  if (confidence === "needs_confirmation") {
+    return [
+      { id: "needs-confirmation", label: "Your answers may match a listed document", detail: "Something about this document — often expiration or whether it is current — still needs to be checked against the official source.", status: "next" },
+      { id: "confirm-source", label: "Check the official source before you act", detail: "Do not treat this screen as confirmation. Use the linked authority for the current rule.", status: "ready" },
+    ];
+  }
+  const applyStep: PathStep = {
+    id: `apply-${recommendedDocument.id}`,
+    label: `Apply for ${recommendedDocument.name}`,
+    detail: issuingAgency ? `Follow the application instructions from ${issuingAgency.shortName}, then confirm them on the official source.` : "Follow the issuing authority’s application instructions, then confirm them on the official source.",
+    status: missingRequirements.length === 0 ? "ready" : "next",
+  };
+  return [
+    ...missingRequirements.map((requirement) => ({
+      id: `missing-${requirement.id}`,
+      label: `Get ${requirement.label}`,
+      detail: "This prerequisite is missing based on your answers. Confirm acceptable substitutes with the official source.",
+      status: "missing" as const,
+    })),
+    applyStep,
+  ];
+}
+
+function evaluateRule(catalog: Catalog, rule: PurposeRule, input: RuleInput): CandidateRoute | null {
+  const recommendedDocument = catalog.identityDocuments.find((document) => document.id === rule.recommendedDocumentId);
+  const source = catalog.sources.find((item) => item.id === rule.sourceId);
+  const applicableJurisdiction = catalog.jurisdictions.find((item) => item.id === rule.jurisdictionId);
+  if (!recommendedDocument || !source || !applicableJurisdiction) return null;
+
+  const acceptedConfidence = acceptedDocumentConfidence(catalog, rule, input);
+  const confidence: RouteConfidence = acceptedConfidence ?? "obtain_path";
+  const groups = catalog.requirementGroups.filter((group) => group.targetDocumentId === recommendedDocument.id).sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
+  const evaluatedGroups = groups.map((group) => ({ group, requirements: evaluateGroup(group, input) }));
+  const evaluatedRequirements = evaluatedGroups.flatMap((item) => item.requirements);
+  const groupMissing = acceptedConfidence ? [] : evaluatedGroups.flatMap(({ group, requirements }) => requiredMissing(group, requirements));
+  const dependencyMissing = acceptedConfidence || groups.length ? [] : requirementsFromDependencies(catalog, recommendedDocument.id, input);
+  const missingRequirements = orderByDependencies(
+    mergeMissingRequirements(groupMissing, dependencyMissing),
+    catalog.dependencies ?? [],
+    recommendedDocument.id,
+  );
+  const possessedRequirements = evaluatedRequirements.filter((item) => item.possessed);
+  const issuingAgency = recommendedDocument.agencyId ? catalog.agencies.find((agency) => agency.id === recommendedDocument.agencyId) ?? null : null;
+  const baseFee = catalog.fees.find((fee) => fee.documentKind === "identity" && fee.documentId === recommendedDocument.id);
+  const missingFeeTotal = missingRequirements.reduce((total, requirement) => {
+    if (requirement.kind !== "supporting") return total;
+    const supportingDocument = catalog.supportingDocuments.find((document) => document.id === requirement.documentId);
+    return total + (supportingDocument?.estimatedFeeCents ?? 0);
+  }, 0);
+  const estimatedCostCents = confidence === "obtain_path"
+    ? baseFee ? baseFee.amountCents + missingFeeTotal : missingFeeTotal > 0 ? missingFeeTotal : null
+    : 0;
+  const rankReasons = [
+    confidence === "matches_answers" ? "Matches a listed document from your answers" : confidence === "needs_confirmation" ? "Needs confirmation against the official source" : "Obtain path for a listed document",
+    missingRequirements.length ? `${missingRequirements.length} missing prerequisite${missingRequirements.length === 1 ? "" : "s"}` : "No encoded missing prerequisites",
+    estimatedCostCents === null ? "Fee not encoded" : estimatedCostCents === 0 ? "No encoded government fee" : "Includes encoded fees",
+  ];
+
+  return {
+    ruleId: rule.id,
+    confidence,
+    alreadyQualified: confidence === "matches_answers",
+    recommendedDocument,
+    possessedRequirements,
+    missingRequirements,
+    steps: buildSteps(confidence, recommendedDocument, issuingAgency, missingRequirements),
+    estimatedCostCents,
+    source,
+    issuingAgency,
+    applicableJurisdiction,
+    rankReasons,
+  };
+}
+
+function confidenceRank(confidence: RouteConfidence): number {
+  if (confidence === "matches_answers") return 0;
+  if (confidence === "needs_confirmation") return 1;
+  return 2;
+}
+
+function compareRoutes(a: CandidateRoute, b: CandidateRoute, rules: Map<string, PurposeRule>): number {
+  return confidenceRank(a.confidence) - confidenceRank(b.confidence)
+    || a.missingRequirements.length - b.missingRequirements.length
+    || (a.estimatedCostCents ?? Number.MAX_SAFE_INTEGER) - (b.estimatedCostCents ?? Number.MAX_SAFE_INTEGER)
+    || (rules.get(a.ruleId)?.priority ?? 100) - (rules.get(b.ruleId)?.priority ?? 100)
+    || a.ruleId.localeCompare(b.ruleId);
+}
+
+export function evaluateRankedRoutes(catalog: Catalog, input: RuleInput): CandidateRoute[] {
+  const rules = getRankedApplicableRules(catalog, input.jurisdictionId, input.purposeId);
+  const byId = new Map(rules.map((rule) => [rule.id, rule]));
+  return rules
+    .map((rule) => evaluateRule(catalog, rule, input))
+    .filter((route): route is CandidateRoute => route !== null)
+    .sort((a, b) => compareRoutes(a, b, byId));
+}
+
+export function evaluateIdPath(catalog: Catalog, input: RuleInput): RuleResult {
+  const rules = getRankedApplicableRules(catalog, input.jurisdictionId, input.purposeId);
+  if (!rules.length) throw new Error("No published rule is available for this location and purpose.");
+  const routes = evaluateRankedRoutes(catalog, input);
+  const primary = routes[0];
+  if (!primary) throw new Error("The rule catalog is incomplete.");
+  return { ...primary, routes };
+}
+
+export function getAvailableIdentityDocuments(catalog: Catalog, jurisdictionId: string, purposeId: string): IdentityDocument[] {
+  const rules = getRankedApplicableRules(catalog, jurisdictionId, purposeId);
+  if (!rules.length) return [];
+
+  const relevantIds = new Set(rules.flatMap((rule) => [...rule.acceptedDocumentIds, rule.recommendedDocumentId]));
   catalog.requirementGroups
-    .filter((group) => group.targetDocumentId === rule.recommendedDocumentId)
+    .filter((group) => relevantIds.has(group.targetDocumentId))
     .flatMap((group) => group.requirements)
     .filter((requirement) => requirement.kind === "identity")
     .forEach((requirement) => relevantIds.add(requirement.documentId));
@@ -74,54 +288,29 @@ export function getAvailableIdentityDocuments(catalog: Catalog, jurisdictionId: 
 }
 
 export function getAvailableSupportingDocuments(catalog: Catalog, jurisdictionId: string, purposeId: string): SupportingDocument[] {
-  const rule = getEffectivePurposeRule(catalog, jurisdictionId, purposeId);
-  if (!rule) return [];
+  const routes = evaluateRankedRoutes(catalog, { jurisdictionId, purposeId, possessedIdentityDocumentIds: [], possessedSupportingDocumentIds: [] });
+  const obtainRoute = routes.find((route) => route.confidence === "obtain_path") ?? routes[0];
+  if (!obtainRoute) return [];
 
   const relevantIds = new Set(
     catalog.requirementGroups
-      .filter((group) => group.targetDocumentId === rule.recommendedDocumentId)
+      .filter((group) => group.targetDocumentId === obtainRoute.recommendedDocument.id)
       .flatMap((group) => group.requirements)
       .filter((requirement) => requirement.kind === "supporting")
       .map((requirement) => requirement.documentId),
   );
+  (catalog.dependencies ?? [])
+    .filter((dependency) => dependency.dependentKind === "identity" && dependency.dependentDocumentId === obtainRoute.recommendedDocument.id && dependency.prerequisiteKind === "supporting")
+    .forEach((dependency) => relevantIds.add(dependency.prerequisiteDocumentId));
+
   return catalog.supportingDocuments
     .filter((document) => relevantIds.has(document.id))
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
-export function evaluateIdPath(catalog: Catalog, input: RuleInput): RuleResult {
-  const rule = getEffectivePurposeRule(catalog, input.jurisdictionId, input.purposeId);
-  if (!rule) throw new Error("No published rule is available for this location and purpose.");
-
-  const recommendedDocument = catalog.identityDocuments.find((document) => document.id === rule.recommendedDocumentId);
-  const source = catalog.sources.find((item) => item.id === rule.sourceId);
-  const applicableJurisdiction = catalog.jurisdictions.find((item) => item.id === rule.jurisdictionId);
-  if (!recommendedDocument || !source || !applicableJurisdiction) throw new Error("The rule catalog is incomplete.");
-
-  const alreadyQualified = rule.acceptedDocumentIds.some((documentId) => input.possessedIdentityDocumentIds.includes(documentId));
-  const groups = catalog.requirementGroups.filter((group) => group.targetDocumentId === recommendedDocument.id).sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
-  const evaluatedGroups = groups.map((group) => ({ group, requirements: evaluateGroup(group, input) }));
-  const evaluatedRequirements = evaluatedGroups.flatMap((item) => item.requirements);
-  const missingRequirements = alreadyQualified ? [] : evaluatedGroups.flatMap(({ group, requirements }) => requiredMissing(group, requirements));
-  const possessedRequirements = evaluatedRequirements.filter((item) => item.possessed);
-  const issuingAgency = recommendedDocument.agencyId ? catalog.agencies.find((agency) => agency.id === recommendedDocument.agencyId) ?? null : null;
-  const baseFee = catalog.fees.find((fee) => fee.documentKind === "identity" && fee.documentId === recommendedDocument.id);
-  const missingFeeTotal = missingRequirements.reduce((total, requirement) => {
-    if (requirement.kind !== "supporting") return total;
-    const supportingDocument = catalog.supportingDocuments.find((document) => document.id === requirement.documentId);
-    return total + (supportingDocument?.estimatedFeeCents ?? 0);
-  }, 0);
-  const estimatedCostCents = baseFee ? baseFee.amountCents + missingFeeTotal : missingFeeTotal > 0 ? missingFeeTotal : null;
-
-  const steps = alreadyQualified
-    ? [
-        { id: "qualified", label: "Acceptable ID already in hand", detail: "Your answer matches an accepted document in this rule set.", status: "complete" as const },
-        { id: "ready", label: "You’re ready for this ID requirement", detail: "Review the official source for current instructions and exceptions.", status: "ready" as const },
-      ]
-    : [
-        ...missingRequirements.map((requirement) => ({ id: `missing-${requirement.id}`, label: `Get ${requirement.label}`, detail: "This prerequisite is missing based on your answers.", status: "missing" as const })),
-        { id: `apply-${recommendedDocument.id}`, label: `Apply for ${recommendedDocument.name}`, detail: issuingAgency ? `Follow the application instructions from ${issuingAgency.shortName}.` : "Follow the issuing authority’s application instructions.", status: missingRequirements.length === 0 ? ("ready" as const) : ("next" as const) },
-      ];
-
-  return { alreadyQualified, recommendedDocument, possessedRequirements, missingRequirements, steps, estimatedCostCents, source, issuingAgency, applicableJurisdiction };
+export function shouldCollectSupportingDocuments(catalog: Catalog, input: RuleInput): boolean {
+  if (getRuleAvailability(catalog, input.jurisdictionId, input.purposeId) === "unavailable") return false;
+  const result = evaluateIdPath(catalog, input);
+  if (result.confidence !== "obtain_path") return false;
+  return getAvailableSupportingDocuments(catalog, input.jurisdictionId, input.purposeId).length > 0;
 }

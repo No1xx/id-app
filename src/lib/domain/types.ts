@@ -3,6 +3,9 @@ export type CoverageStatus = "unsupported" | "research" | "review" | "published"
 export type RequirementOperator = "and" | "or" | "one_of_n";
 export type DocumentKind = "identity" | "supporting";
 export type ReferenceDataState = "draft" | "needs_review" | "verified" | "stale" | "demo_unverified";
+export type IdentityDocumentStatus = "current" | "expired" | "unsure";
+export type ExpiredAcceptance = "none" | "after_stated_date";
+export type RouteConfidence = "matches_answers" | "needs_confirmation" | "obtain_path";
 
 export interface Jurisdiction {
   id: string;
@@ -16,7 +19,14 @@ export interface Jurisdiction {
 
 export interface Purpose { id: string; name: string; description: string; }
 export interface IssuingAgency { id: string; name: string; shortName: string; websiteUrl: string; }
-export interface IdentityDocument { id: string; name: string; description: string; agencyId: string | null; jurisdictionId: string | null; }
+export interface IdentityDocument {
+  id: string;
+  name: string;
+  description: string;
+  agencyId: string | null;
+  jurisdictionId: string | null;
+  expirationRequired: boolean;
+}
 export interface SupportingDocument { id: string; name: string; description: string; estimatedFeeCents: number | null; }
 
 export interface OfficialSource {
@@ -51,6 +61,14 @@ export interface RequirementGroup {
   requirements: Requirement[];
 }
 
+export interface DocumentDependency {
+  id: string;
+  dependentKind: DocumentKind;
+  dependentDocumentId: string;
+  prerequisiteKind: DocumentKind;
+  prerequisiteDocumentId: string;
+}
+
 export interface PurposeRule {
   id: string;
   jurisdictionId: string;
@@ -59,6 +77,8 @@ export interface PurposeRule {
   recommendedDocumentId: string;
   sourceId: string;
   priority: number;
+  expiredAcceptance: ExpiredAcceptance;
+  expiredAfterDate: string | null;
   isDemo: boolean;
   isPublished: boolean;
 }
@@ -75,19 +95,23 @@ export interface Catalog {
   requirementGroups: RequirementGroup[];
   purposeRules: PurposeRule[];
   fees: Fee[];
+  dependencies: DocumentDependency[];
 }
 
 export interface RuleInput {
   jurisdictionId: string;
   purposeId: string;
   possessedIdentityDocumentIds: string[];
+  identityDocumentStatuses?: Partial<Record<string, IdentityDocumentStatus>>;
   possessedSupportingDocumentIds: string[];
 }
 
 export interface EvaluatedRequirement extends Requirement { possessed: boolean; }
 export interface PathStep { id: string; label: string; detail: string; status: "complete" | "missing" | "next" | "ready"; }
 
-export interface RuleResult {
+export interface CandidateRoute {
+  ruleId: string;
+  confidence: RouteConfidence;
   alreadyQualified: boolean;
   recommendedDocument: IdentityDocument;
   possessedRequirements: EvaluatedRequirement[];
@@ -97,4 +121,9 @@ export interface RuleResult {
   source: OfficialSource;
   issuingAgency: IssuingAgency | null;
   applicableJurisdiction: Jurisdiction;
+  rankReasons: string[];
+}
+
+export interface RuleResult extends CandidateRoute {
+  routes: CandidateRoute[];
 }

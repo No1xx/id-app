@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { demoCatalog } from "../../data/demo-catalog";
 import { evaluateIdPath, getRuleAvailability } from "../rules-engine";
 import { demoStateScenarios } from "./fixtures/us-demo";
+import { indianaScenarios } from "./fixtures/us-in";
 import { texasScenarios } from "./fixtures/us-tx";
 
 describe("jurisdiction scenario fixtures", () => {
@@ -22,10 +23,18 @@ describe("jurisdiction scenario fixtures", () => {
 });
 
 describe("research-only jurisdiction scenarios", () => {
-  it.each(texasScenarios)("$id", (scenario) => {
+  it.each([...texasScenarios, ...indianaScenarios])("$id", (scenario) => {
     expect(scenario.expected).toEqual({ outcome: "unsupported" });
     const catalog = structuredClone(demoCatalog);
-    catalog.jurisdictions.push({ id: "us-tx", parentId: "us", level: "state", code: "TX", name: "Texas", coverageStatus: "research", isDemo: false });
+    catalog.jurisdictions.push({
+      id: scenario.input.jurisdictionId,
+      parentId: "us",
+      level: "state",
+      code: scenario.input.jurisdictionId === "us-in" ? "IN" : "TX",
+      name: scenario.input.jurisdictionId === "us-in" ? "Indiana" : "Texas",
+      coverageStatus: "research",
+      isDemo: false,
+    });
     expect(getRuleAvailability(catalog, scenario.input.jurisdictionId, scenario.input.purposeId)).toBe("unavailable");
   });
 });

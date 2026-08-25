@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { JurisdictionDataPackage } from "./types";
 import { productionJurisdictionPackages } from "./packages";
+import { indianaJurisdictionPackage } from "./packages/indiana";
 import { texasJurisdictionPackage } from "./packages/texas";
 import { validateJurisdictionPackage } from "./validate-package";
 
@@ -8,7 +9,7 @@ const context = {
   jurisdictionParents: { us: null },
   purposeSlugs: ["voting", "employment"],
   issuingAgencySlugs: [],
-  identityDocumentJurisdictions: { "national-test-id": "us" },
+  identityDocumentJurisdictions: { "national-test-id": "us", passport: "us" },
   supportingDocumentSlugs: ["national-test-proof"],
 };
 
@@ -17,13 +18,14 @@ function validSyntheticPackage(): JurisdictionDataPackage {
     schemaVersion: 1,
     jurisdiction: { slug: "us-sx", parentSlug: "us", level: "state", code: "SX", name: "Synthetic State", coverageStatus: "review", isDemo: false, isActive: false },
     issuingAgencies: [{ slug: "synthetic-agency", jurisdictionSlug: "us-sx", name: "Synthetic Agency", shortName: "SA", websiteUrl: "https://example.gov", isActive: false }],
-    identityDocuments: [{ slug: "synthetic-id", jurisdictionSlug: "us-sx", issuingAgencySlug: "synthetic-agency", name: "Synthetic ID", description: "Non-voting test data.", isActive: false }],
+    identityDocuments: [{ slug: "synthetic-id", jurisdictionSlug: "us-sx", issuingAgencySlug: "synthetic-agency", name: "Synthetic ID", description: "Non-voting test data.", expirationRequired: true, isActive: false }],
     supportingDocuments: [{ slug: "synthetic-proof", name: "Synthetic proof", description: "Non-voting test data.", estimatedFeeCents: null, isActive: false }],
     officialSources: [{ slug: "synthetic-source", issuingAgencySlug: "synthetic-agency", title: "Synthetic source", url: "https://example.gov/source", issuingAuthority: "Synthetic Agency", effectiveDate: null, lastVerifiedDate: null, reviewDueDate: null, verificationStatus: "needs_review", isDemo: false, isPublished: false }],
-    purposeRules: [{ slug: "synthetic-rule", jurisdictionSlug: "us-sx", purposeSlug: "employment", recommendedIdentityDocumentSlug: "synthetic-id", officialSourceSlug: "synthetic-source", priority: 1, isDemo: false, isPublished: false, verification: { status: "needs_review", preparedAt: "2026-08-24", preparedBy: "Test preparer", reviewedAt: null, reviewedBy: null, checklistPath: "docs/test.md" } }],
+    purposeRules: [{ slug: "synthetic-rule", jurisdictionSlug: "us-sx", purposeSlug: "employment", recommendedIdentityDocumentSlug: "synthetic-id", officialSourceSlug: "synthetic-source", priority: 1, expiredAcceptance: "none", expiredAfterDate: null, isDemo: false, isPublished: false, verification: { status: "needs_review", preparedAt: "2026-08-24", preparedBy: "Test preparer", reviewedAt: null, reviewedBy: null, checklistPath: "docs/test.md" } }],
     acceptedDocuments: [{ purposeRuleSlug: "synthetic-rule", identityDocumentSlug: "synthetic-id" }, { purposeRuleSlug: "synthetic-rule", identityDocumentSlug: "national-test-id" }],
     requirementGroups: [{ slug: "synthetic-group", targetIdentityDocumentSlug: "synthetic-id", label: "Synthetic group", operator: "and", minimumRequired: 1, sortOrder: 1, isActive: false }],
     documentRequirements: [{ slug: "synthetic-requirement", requirementGroupSlug: "synthetic-group", documentKind: "supporting", documentSlug: "synthetic-proof", label: "Synthetic proof", optional: false, sortOrder: 1, isActive: false }],
+    documentDependencies: [],
     fees: [{ slug: "synthetic-fee", jurisdictionSlug: "us-sx", documentKind: "identity", documentSlug: "synthetic-id", amountCents: 0, currencyCode: "USD", description: "Synthetic fee", effectiveDate: null, officialSourceSlug: "synthetic-source", isCurrent: false }],
     verification: { coverageStatus: "review", preparedAt: "2026-08-24", preparedBy: "Test preparer", reviewedAt: null, reviewedBy: null, checklistPath: "docs/test.md", notes: "Synthetic validation fixture." },
     scenarios: [{ id: "us-sx-employment-synthetic", description: "Synthetic package scenario.", input: { jurisdictionId: "us-sx", purposeId: "employment", possessedIdentityDocumentIds: [], possessedSupportingDocumentIds: [] }, expected: { outcome: "unsupported" } }],
@@ -39,6 +41,12 @@ describe("production jurisdiction packages", () => {
     expect(validateJurisdictionPackage(dataPackage, context)).toEqual([]);
   });
 
+  it("keeps Indiana inactive, unpublished, and without a public result", () => {
+    expect(indianaJurisdictionPackage.jurisdiction).toMatchObject({ slug: "us-in", coverageStatus: "research", isDemo: false, isActive: false });
+    expect(indianaJurisdictionPackage.purposeRules.every((rule) => rule.isPublished === false)).toBe(true);
+    expect(indianaJurisdictionPackage.scenarios.every((scenario) => scenario.expected.outcome === "unsupported")).toBe(true);
+  });
+
   it("keeps Texas inactive and rule-empty until reviewed source material is supplied", () => {
     expect(texasJurisdictionPackage.jurisdiction).toMatchObject({ slug: "us-tx", coverageStatus: "research", isDemo: false, isActive: false });
     expect({
@@ -50,6 +58,7 @@ describe("production jurisdiction packages", () => {
       acceptedDocuments: texasJurisdictionPackage.acceptedDocuments,
       requirementGroups: texasJurisdictionPackage.requirementGroups,
       documentRequirements: texasJurisdictionPackage.documentRequirements,
+      documentDependencies: texasJurisdictionPackage.documentDependencies,
       fees: texasJurisdictionPackage.fees,
     }).toEqual({
       issuingAgencies: [],
@@ -60,6 +69,7 @@ describe("production jurisdiction packages", () => {
       acceptedDocuments: [],
       requirementGroups: [],
       documentRequirements: [],
+      documentDependencies: [],
       fees: [],
     });
   });

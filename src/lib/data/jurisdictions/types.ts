@@ -1,4 +1,4 @@
-import type { CoverageStatus, DocumentKind, JurisdictionLevel, ReferenceDataState, RequirementOperator } from "@/lib/domain/types";
+import type { CoverageStatus, DocumentKind, ExpiredAcceptance, JurisdictionLevel, ReferenceDataState, RequirementOperator } from "@/lib/domain/types";
 import type { JurisdictionScenarioFixture } from "@/lib/domain/scenarios/types";
 
 export interface PackageJurisdiction {
@@ -27,6 +27,7 @@ export interface PackageIdentityDocument {
   issuingAgencySlug: string | null;
   name: string;
   description: string;
+  expirationRequired: boolean;
   isActive: boolean;
 }
 
@@ -68,6 +69,8 @@ export interface PackagePurposeRule {
   recommendedIdentityDocumentSlug: string;
   officialSourceSlug: string;
   priority: number;
+  expiredAcceptance: ExpiredAcceptance;
+  expiredAfterDate: string | null;
   isDemo: boolean;
   isPublished: boolean;
   verification: PackageRuleVerification | null;
@@ -96,6 +99,16 @@ export interface PackageDocumentRequirement {
   label: string;
   optional: boolean;
   sortOrder: number;
+  isActive: boolean;
+}
+
+export interface PackageDocumentDependency {
+  slug: string;
+  dependentKind: DocumentKind;
+  dependentDocumentSlug: string;
+  prerequisiteKind: DocumentKind;
+  prerequisiteDocumentSlug: string;
+  officialSourceSlug: string | null;
   isActive: boolean;
 }
 
@@ -133,6 +146,7 @@ export interface JurisdictionDataPackage {
   acceptedDocuments: PackageAcceptedDocument[];
   requirementGroups: PackageRequirementGroup[];
   documentRequirements: PackageDocumentRequirement[];
+  documentDependencies: PackageDocumentDependency[];
   fees: PackageFee[];
   verification: PackageVerificationMetadata;
   scenarios: JurisdictionScenarioFixture[];
